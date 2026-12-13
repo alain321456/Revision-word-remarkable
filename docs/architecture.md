@@ -26,7 +26,7 @@ Word (DOCS_DIR) ─▶ copie d'affichage ─▶ PDF ─▶ code en pied de page 
 | Où | Quoi |
 |---|---|
 | `DOCS_DIR` (défaut `documents\`) | les .docx de référence ; l'utilisateur les ouvre et les modifie dans Word ; l'agent y écrit |
-| `INBOX_DIR` (défaut `retours\`) | PDF annotés déposés par Power Automate → `traites\` ou `erreurs\` (+ `.erreur.txt`) |
+| `INBOX_DIR` (défaut `retours\`) | PDF annotés déposés par Power Automate → `traites\` ; un PDF sans code REV n'est pas touché |
 | `data\app.db` | registre SQLite (§3) |
 | `data\versions\<code>\v<n>\` | `display.docx` (copie d'affichage), `paras.json` (texte de ses paragraphes), `raw.pdf`, `sent.pdf` (avec le code), `pagemap.json` |
 | `…\v<n>\retour-<id>\` | `returned.pdf`, images des marques (`p3-M2.png`, `p3-page.png`, `ajout-4.png`), `plan.json`, `result.docx`, `result.json` |
@@ -75,7 +75,7 @@ Les commentaires bleus sont dans le Word mais **jamais** dans le PDF renvoyé (c
 ## 6. Retour (`loop.process_return` → `interpret.analyze`)
 
 1. **Fichier stable** (taille identique sur deux passages) → empreinte → identification par le nom (`REV-xxxx vN`) ou, à
-   défaut, par le code en pied de page. Inconnu → `erreurs\`.
+   défaut, par le code en pied de page. Sans code → **laissé en place** (le dossier peut servir à un autre outil).
 2. **Appariement des pages** : le code `pK` de chaque page ; une page sans code = page ajoutée sur la tablette (renvois).
    Si l'export n'a plus de couche texte : appariement par ressemblance d'image, dans l'ordre.
 3. **Encre** (`ink.py`) : rendu 150 ppp de la page envoyée et de la page annotée, recalage (corrélation de phase),

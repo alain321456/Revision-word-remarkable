@@ -69,6 +69,7 @@ class Loop:
         self._seen: dict[str, tuple[int, float, int]] = {}
         self._last_send_retry = 0.0
         self.inbox_error = ""
+        self._foreign: set[str] = set()
         for d in (settings.docs_dir, settings.data_dir):
             d.mkdir(parents=True, exist_ok=True)
         self._inbox_ready()
@@ -242,12 +243,17 @@ class Loop:
 
     def process_return(self, f: Path) -> int | None:
         digest = sha256(f)
+        if digest in self._foreign:
+            return None
         if self.db.one("SELECT id FROM rounds WHERE file_sha=?", digest):
             self._park(f, "traites", "")
             return None
         found = self._identify(f)
         if not found or not self.db.one("SELECT 1 FROM versions WHERE code=? AND n=?", *found):
-            self._park(f, "erreurs", "Code REV introuvable dans le nom du fichier ni sur les pages, ou version inconnue.")
+            # not a PDF of this loop: left where it is (the folder may be shared with another tool), looked at once
+            if digest not in self._foreign:
+                self._foreign.add(digest)
+                log.info("PDF sans code REV laissé en place : %s", f.name)
             return None
         code, n = found
         with self.db.tx() as c:

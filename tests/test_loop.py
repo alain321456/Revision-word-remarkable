@@ -185,3 +185,15 @@ def test_unreachable_return_folder_does_not_stop_the_agent(tmp_path: Path):
     lp = Loop(s, Database(s.db_path), None, uploader=lambda pdf, name: "test")
     assert "INBOX_DIR" in lp.inbox_error
     lp.scan_inbox()  # no exception
+
+
+def test_pdf_without_code_is_left_alone(tmp_path: Path):
+    s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=tmp_path / "inbox",
+                    data_dir=tmp_path / "data")
+    lp = Loop(s, Database(s.db_path), None, uploader=lambda pdf, name: "test")
+    other = s.inbox_dir / "Article.pdf"
+    other.write_bytes(b"%PDF-1.4 pas une page de la boucle")
+    lp.tick()
+    lp.tick()
+    lp.tick()
+    assert other.exists() and not (s.inbox_dir / "erreurs").exists()
