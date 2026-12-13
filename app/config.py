@@ -49,6 +49,8 @@ class Settings:
     claude_model: str = "claude-sonnet-5-5"
     claude_url: str = "https://api.anthropic.com/v1/messages"
     pdf_engine: str = "word"                   # word | libreoffice
+    rm_width: float = 1404                     # reMarkable stroke grid (« Récupérer de la tablette »), checked in J0
+    rm_height: float = 1872
     remarkable_folder: str = ""                # "" = root of « Mon reMarkable » (fast); a folder name = searched once
     auto_send_new: bool = True
     author: str = "Révision reMarkable"        # author of the tracked changes
@@ -87,6 +89,8 @@ def load(env_file: Path | None = None, **overrides) -> Settings:
     s.claude_url = env.get("CLAUDE_URL", s.claude_url)
     s.pdf_engine = env.get("PDF_ENGINE", s.pdf_engine).lower()
     s.remarkable_folder = env.get("REMARKABLE_FOLDER", s.remarkable_folder)
+    s.rm_width = float(env.get("RM_WIDTH", s.rm_width) or s.rm_width)
+    s.rm_height = float(env.get("RM_HEIGHT", s.rm_height) or s.rm_height)
     s.auto_send_new = _bool(env.get("AUTO_SEND_NEW", "true"))
     s.author = env.get("AUTHOR", s.author)
     s.comment_author = env.get("COMMENT_AUTHOR", s.comment_author)

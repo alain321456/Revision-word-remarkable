@@ -92,6 +92,19 @@ Les commentaires bleus sont dans le Word mais **jamais** dans le PDF renvoyé (c
    ouvert, on n'interroge pas Claude une deuxième fois.
 6. Aucune marque et aucune page ajoutée → `SANS_ANNOTATION`, document `TERMINE`, rien n'est renvoyé.
 
+## 6 bis. « Récupérer de la tablette » (`tablet_fetch.py`, sur clic seulement)
+
+Autre chemin de retour, sans courriel : bouton **« Récupérer de la tablette »** d'un document (jamais automatique).
+1. Version courante seulement ; refus si elle a déjà été traitée (annoter la suivante) ou si elle n'est pas sur la tablette.
+2. Id du document dans le nuage gardé à l'envoi (`versions.rm_id`) ; à défaut, recherche par nom (lente, une fois).
+3. Lecture du nuage : `.content` (ordre des pages, pages ajoutées, pages supprimées), un `.rm` par page annotée,
+   traits lus avec **rmscene** (couleur du stylo : rouge/bleu/autre ; surligneur = autre).
+4. Reconstruction du PDF que la tablette aurait exporté : pages de `sent.pdf` (couche texte et code REV gardés) + traits en
+   vecteurs ; pages ajoutées = pages blanches avec leurs traits. Coordonnées : grille reMarkable `RM_WIDTH`×`RM_HEIGHT`
+   (1404×1872 à 226 ppp, x depuis le centre), page ajustée à l'écran, alignée en haut, centrée — **à vérifier en J0**.
+5. Aucun trait → message « Aucune annotation pour l'instant », aucun tour créé. Sinon : `process_return` (même chaîne que
+   le courriel), empreinte = traits lus (un même état de la tablette n'est jamais traité deux fois).
+
 ## 7. Application au Word (`apply.py`, `docx_ops/`)
 
 - **Vue acceptée** (`textmodel.py`) : paragraphes du corps dans l'ordre (tableaux compris, zones de texte exclues) ;
@@ -151,4 +164,5 @@ le raccourci du bureau rouvre la page de l'instance déjà lancée. `IDLE_QUIT_M
 - D6 : Word de référence modifié **directement**, en suivi des modifications, après sauvegarde ; jamais pendant qu'il est ouvert.
 - D7 : en cas de doute, **commentaire « ⚠ À vérifier »**, jamais de correction devinée.
 - D8 : fin de boucle = version revenue sans marque.
+- D10 : retour possible **depuis la tablette sur clic** (« Récupérer de la tablette »), le courriel reste en secours.
 - D9 : moteur IA par défaut = **forfait Claude Pro par Claude Code** (`claude -p`), clé API en option (`AI_ENGINE`).

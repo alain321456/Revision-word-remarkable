@@ -89,6 +89,8 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
             worker.submit(lambda: loop.send_version(code))
         elif what == "upload":
             worker.submit(lambda: loop.upload_version(code, d["version"]))
+        elif what == "fetch":  # « Récupérer de la tablette »: only on click
+            worker.submit(lambda: loop.fetch_from_tablet(code))
         elif what == "finish":
             worker.submit(lambda: loop.finish(code))
         else:

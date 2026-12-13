@@ -205,12 +205,12 @@ def test_root_upload_does_not_search_folders(tmp_path: Path, monkeypatch):
     from app import remarkable
     calls = []
     monkeypatch.setattr(remarkable, "is_paired", lambda d: True)
-    monkeypatch.setattr(remarkable, "upload", lambda d, pdf, name: calls.append(("root", name)) or "id")
+    monkeypatch.setattr(remarkable, "upload", lambda d, pdf, name: calls.append(("root", name)) or "doc-1")
     monkeypatch.setattr(remarkable, "upload_to_folder", lambda *a: calls.append(("folder",)) or "id")
     s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=tmp_path / "inbox",
                     data_dir=tmp_path / "data")
     lp = Loop(s, Database(s.db_path), None)
     pdf = tmp_path / "x.pdf"
     pdf.write_bytes(b"%PDF")
-    assert lp._remarkable_upload(pdf, "REV-abcd v1 - X.pdf") == "racine de « Mon reMarkable »"
+    assert lp._remarkable_upload(pdf, "REV-abcd v1 - X.pdf") == ("racine de « Mon reMarkable »", "doc-1")
     assert calls == [("root", "REV-abcd v1 - X.pdf")]

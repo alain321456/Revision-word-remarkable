@@ -10,5 +10,6 @@ numpy>=1.26
 opencv-python-headless>=4.9 # détection de l'encre
 pydantic>=2.6
 httpx>=0.27                 # nuage reMarkable (app/remarkable.py) + client de test
+rmscene>=0.7                # traits du stylo (.rm v6) pour « Récupérer de la tablette »
 pytest>=8.0
 # Facultatif : pywebview>=5.0 pour lancer avec --window

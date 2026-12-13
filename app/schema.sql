@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS versions (
   sent_where  TEXT,
   send_error  TEXT,
   created_at  TEXT NOT NULL,
+  rm_id       TEXT,                           -- id du document dans le nuage reMarkable (« Récupérer de la tablette »)
   PRIMARY KEY (code, n)
 );
 

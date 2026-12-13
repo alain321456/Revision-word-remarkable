@@ -28,6 +28,8 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
   jamais de nouveau paragraphe créé par l'agent (sauts de ligne `w:br`).
 - Envoi reMarkable : **racine de « Mon reMarkable » par défaut** (`REMARKABLE_FOLDER` vide, choix de l'utilisateur : la recherche
   d'un dossier lit chaque document de la tablette au premier envoi, trop long).
+- **« Récupérer de la tablette » sur clic seulement** (`tablet_fetch.py`, rmscene) : jamais de récupération automatique ;
+  une version déjà traitée n'est jamais réappliquée. Le courriel + Power Automate reste le chemin de secours.
 - Module reMarkable : `app/remarkable.py` = **copie identique** de `agent-taches/app/remarkable.py` du dépôt `Personal-projects` (API non officielle) ;
   jeton dans `data/remarkable.json`, jamais recopié ni affiché.
 - L'IA ou la tablette absente, lente ou incohérente ne fait jamais planter la boucle : état `ERREUR` / `A_ENVOYER` + bouton.
@@ -38,7 +40,7 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 ## Stack
 Python 3.12 (venv) · Starlette + uvicorn (fil de fond) · navigateur par défaut, pywebview en option (`--window`) · SQLite WAL ·
 HTML/JS/CSS vanilla (`web/`) · python-docx ≥ 1.2 + lxml · pypdfium2 (rendu, texte positionné) · pypdf (code en pied de page) ·
-numpy + opencv-python-headless (encre) · Pillow · pydantic · httpx (reMarkable) · **Claude Code `claude -p`** (forfait) ou **Claude par HTTPS direct** (urllib, sans SDK) ·
+numpy + opencv-python-headless (encre) · rmscene (traits .rm) · Pillow · pydantic · httpx (reMarkable) · **Claude Code `claude -p`** (forfait) ou **Claude par HTTPS direct** (urllib, sans SDK) ·
 pytest. Ne pas ajouter d'autre dépendance sans le demander.
 
 ## Carte du code
@@ -59,7 +61,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 ## Commandes
 - Installer : `powershell -ExecutionPolicy Bypass -File .\installer.ps1`
 - Lancer avec console (dépannage) : `.venv\Scripts\python -m app`
-- Tests : `.venv\Scripts\python -m pytest -q` (23 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
+- Tests : `.venv\Scripts\python -m pytest -q` (26 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
 
 ## État d'avancement
 - [x] 2026-12-13 — application complète écrite dans le nuage (Linux) : boucle, moteur Word (suivi des modifications, commentaires,
@@ -67,5 +69,6 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
   verrou Word, interface, installation, recette Power Automate. 18 tests (LibreOffice, traits de stylo simulés en PDF, Claude simulé).
   `agent-taches` (dépôt `Personal-projects`) : courriel de la tablette avec pièce jointe `REV-xxxx vN` → tâche « Retour de révision » classée Terminé.
 - [x] 2026-12-13 — moteur « Claude Code » (`AI_ENGINE`) : le forfait Pro remplace la clé API (5 tests, Claude Code simulé).
+- [x] 2026-12-13 — « Récupérer de la tablette » (bouton) : traits lus dans le nuage, PDF reconstruit, même chaîne (3 tests, nuage simulé).
 - [ ] J0 sur le PC : export Word, envoi à la tablette, **format réel de l'export annoté** (couche texte, couleurs, taille), flux
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.

@@ -72,6 +72,10 @@ class Loop:
         self._foreign: set[str] = set()
         for d in (settings.docs_dir, settings.data_dir):
             d.mkdir(parents=True, exist_ok=True)
+        cols = {r["name"] for r in db.query("PRAGMA table_info(versions)")}
+        if "rm_id" not in cols:  # id of the document in the reMarkable cloud (« Récupérer de la tablette »)
+            with db.tx() as c:
+                c.execute("ALTER TABLE versions ADD COLUMN rm_id TEXT")
         self._inbox_ready()
 
     def _inbox_ready(self) -> bool:
@@ -113,17 +117,14 @@ class Loop:
             raise remarkable.RemarkableError("Tablette non jumelée : entrez le code dans la fenêtre de l'agent")
         folder = (self.s.remarkable_folder or "").strip()
         if not folder:  # root of « Mon reMarkable »: one document published, no search through the tablet
-            remarkable.upload(self.s.data_dir, pdf, name)
-            return "racine de « Mon reMarkable »"
+            return "racine de « Mon reMarkable »", remarkable.upload(self.s.data_dir, pdf, name)
         known = folder in remarkable._read_cfg(self.s.data_dir).get("folders", {})
         log.info("Envoi de « %s » vers la tablette%s", name, "" if known else
                  " (première fois : recherche du dossier parmi tous les documents de la tablette, quelques minutes)")
         try:
-            remarkable.upload_to_folder(self.s.data_dir, pdf, name, self.s.remarkable_folder)
-            return f"dossier « {self.s.remarkable_folder} »"
+            return f"dossier « {folder} »", remarkable.upload_to_folder(self.s.data_dir, pdf, name, folder)
         except remarkable.SyncFormatError:
-            remarkable.upload(self.s.data_dir, pdf, name)
-            return "racine de « Mon reMarkable »"
+            return "racine de « Mon reMarkable »", remarkable.upload(self.s.data_dir, pdf, name)
 
     def master(self, code: str) -> Path:
         return self.s.docs_dir / self._doc(code)["docx_name"]
@@ -184,6 +185,7 @@ class Loop:
         v = self.db.one("SELECT * FROM versions WHERE code=? AND n=?", code, n)
         try:
             where = self.uploader(self.vdir(code, n) / "sent.pdf", v["pdf_name"])
+            where, rm_id = where if isinstance(where, tuple) else (where, None)
         except Exception as e:  # noqa: BLE001 — the tablet being unreachable never loses a version
             log.warning("envoi %s v%d : %s", code, n, e)
             with self.db.tx() as c:
@@ -191,8 +193,8 @@ class Loop:
             self._set_doc(code, "A_ENVOYER", f"v{n} prête, pas encore sur la tablette : {e}")
             return False
         with self.db.tx() as c:
-            c.execute("UPDATE versions SET sent_at=?, sent_where=?, send_error=NULL WHERE code=? AND n=?",
-                      (now(), where, code, n))
+            c.execute("UPDATE versions SET sent_at=?, sent_where=?, send_error=NULL, rm_id=? WHERE code=? AND n=?",
+                      (now(), where, rm_id or None, code, n))
         self._set_doc(code, "ENVOYE", f"v{n} sur la tablette ({where}) : à annoter")
         return True
 
@@ -248,12 +250,14 @@ class Loop:
             pass
         return None
 
-    def process_return(self, f: Path) -> int | None:
-        digest = sha256(f)
+    def process_return(self, f: Path, digest: str | None = None, keep: bool = False) -> int | None:
+        """keep=True: a file built by the agent itself (« Récupérer de la tablette »), not taken from INBOX_DIR."""
+        digest = digest or sha256(f)
         if digest in self._foreign:
             return None
         if self.db.one("SELECT id FROM rounds WHERE file_sha=?", digest):
-            self._park(f, "traites", "")
+            if not keep:
+                self._park(f, "traites", "")
             return None
         found = self._identify(f)
         if not found or not self.db.one("SELECT 1 FROM versions WHERE code=? AND n=?", *found):
@@ -269,7 +273,8 @@ class Loop:
         rdir = self.rdir(rid)
         rdir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, rdir / "returned.pdf")
-        self._park(f, "traites")
+        if not keep:
+            self._park(f, "traites")
         log.info("Retour reçu : REV-%s v%d (tour %d)", code, n, rid)
         self.analyze_round(rid)
         return rid
@@ -338,6 +343,41 @@ class Loop:
                  res.verify)
         self.send_version(code, round_date)
         return True
+
+    def fetch_from_tablet(self, code: str, sync=None) -> int | None:
+        """« Récupérer de la tablette »: the current version, as annotated on the tablet, through the same pipeline."""
+        from . import remarkable, tablet_fetch as tf
+        d = self._doc(code)
+        n = d["version"]
+        v = self.db.one("SELECT * FROM versions WHERE code=? AND n=?", code, n)
+        if v is None or not v["sent_at"]:
+            self._set_doc(code, d["status"], f"La v{n} n'est pas encore sur la tablette")
+            return None
+        if self.db.one("SELECT 1 FROM rounds WHERE code=? AND n=? AND status NOT IN ('ERREUR')", code, n):
+            self._set_doc(code, d["status"], f"La v{n} a déjà été traitée : annotez la version suivante")
+            return None
+        self._set_doc(code, "TRAITEMENT", f"Récupération de la v{n} sur la tablette…")
+        try:
+            with remarkable._lock_sync:
+                sync = sync or remarkable._Sync(self.s.data_dir)
+                rm_id = v["rm_id"]
+                if not rm_id:
+                    log.info("Recherche de « %s » parmi les documents de la tablette (lent)", v["pdf_name"])
+                    rm_id = tf.find_document(sync, Path(v["pdf_name"]).stem)
+                    if not rm_id:
+                        raise tf.FetchError(f"« {Path(v['pdf_name']).stem} » introuvable sur la tablette")
+                    with self.db.tx() as c:
+                        c.execute("UPDATE versions SET rm_id=? WHERE code=? AND n=?", (rm_id, code, n))
+                pages, fingerprint = tf.read_document(sync, rm_id)
+        except (tf.FetchError, remarkable.RemarkableError) as e:
+            self._set_doc(code, "ENVOYE", f"Récupération impossible : {e}")
+            return None
+        if not any(p.strokes for p in pages):
+            self._set_doc(code, "ENVOYE", f"Aucune annotation sur la v{n} pour l'instant (« Terminer » si elle est bonne)")
+            return None
+        dst = self.vdir(code, n) / f"tablette-{stamp_now().replace(':', '')}.pdf"
+        tf.build_annotated_pdf(self.vdir(code, n) / "sent.pdf", pages, dst, self.s.rm_width, self.s.rm_height)
+        return self.process_return(dst, digest=f"tablette:{code}:{n}:{fingerprint}", keep=True)
 
     def finish(self, code: str) -> None:
         self._set_doc(code, "TERMINE", "Révision terminée à la main")

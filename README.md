@@ -31,7 +31,8 @@ L'agent démarre aussi à l'ouverture de session, sans fenêtre : la boucle tour
    | Bleu | texte écrit | commentaire Word |
    | Autre | — | « ⚠ À vérifier » |
 
-3. **Renvoyer** : Partager › Envoyer par courriel → votre adresse Outlook.
+3. **Renvoyer** : dans la fenêtre de l'agent, bouton **« Récupérer de la tablette »** du document.
+   (Autre possibilité : Partager › Envoyer par courriel → votre adresse Outlook, avec le flux Power Automate.)
 4. L'agent écrit les corrections dans le Word (suivi des modifications ; vos commentaires bleus en commentaires Word) et
    envoie la **v2** : changements en **jaune pâle**, points à vérifier en **orange pâle**, sans les commentaires.
 5. On recommence. Une version renvoyée **sans aucune annotation** termine la révision.

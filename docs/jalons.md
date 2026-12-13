@@ -24,7 +24,11 @@ Jalon J0 (voir CLAUDE.md, docs/architecture.md §4, §6, §11). Ne modifie pas l
      taille de page identique à sent.pdf ? couleurs réelles du rouge et du bleu (HSV) ? les traits sont-ils vectoriels ?
    - Lance ink.detect sur chaque page (script dans scratch\) : chaque marque trouvée, bonne couleur, pas de faux positifs ?
      Règle au besoin les seuils de ink.color_masks (et dis-moi lesquels).
-5. Power Automate : je crée le flux de docs/power_automate.md ; le PDF arrive-t-il dans INBOX_DIR ? délai ?
+4 bis. « Récupérer de la tablette » : j'annote la v1 (dont un trait rouge sur un mot précis, un trait sur le code gris en bas
+   à droite de la page et une page ajoutée) puis je clique le bouton. Ouvre data\versions\<code>\v1\tablette-*.pdf :
+   les traits tombent-ils exactement sur les mots ? Sinon, mesure le décalage et ajuste RM_WIDTH / RM_HEIGHT ou
+   tablet_fetch.to_pdf_points (+ test). Couleurs reconnues (rouge, bleu) ? Page ajoutée à la bonne place ?
+5. Power Automate (secours) : je crée le flux de docs/power_automate.md ; le PDF arrive-t-il dans INBOX_DIR ? délai ?
 6. Claude Code installé et connecté (claude puis /login ; AI_ENGINE=auto sans clé) : durée d'une page ? part des limites
    du forfait consommée (/usage) ? Puis l'agent traite le retour ; ouvre le Word : modifications suivies correctes ? commentaires ?
    « À vérifier » justifiés ? Le Word s'ouvre-t-il sans réparation ? La v2 sur la tablette : surlignage jaune pâle visible

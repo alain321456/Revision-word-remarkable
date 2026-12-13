@@ -1,0 +1,119 @@
+"""« Récupérer de la tablette »: page order, stroke geometry, rebuilt PDF, whole round from a fake reMarkable cloud."""
+from __future__ import annotations
+
+import json
+import sys
+import types
+from pathlib import Path
+
+import pytest
+from docx import Document
+
+from app import config, tablet_fetch as tf
+from app.db import Database
+from app.docx_ops.textmodel import paragraph_texts
+from app.loop import Loop
+from app.pdf_ops import export
+from conftest import FakeClaude, make_docx, needs_soffice, word_box
+from test_loop import TEXT, _pages
+
+
+def test_page_order_both_formats():
+    v2 = {"cPages": {"pages": [{"id": "a", "redir": {"value": 0}}, {"id": "new"},
+                               {"id": "gone", "redir": {"value": 1}, "deleted": {"value": 1}},
+                               {"id": "b", "redir": {"value": 1}}]}}
+    assert tf.page_order(v2) == [("a", 0), ("new", None), ("b", 1)]
+    v1 = {"pages": ["a", "new", "b"], "redirectionPageMap": [0, -1, 1]}
+    assert tf.page_order(v1) == [("a", 0), ("new", None), ("b", 1)]
+
+
+def test_geometry_round_trip_and_fit():
+    for w, h in ((612, 792), (595, 842)):
+        x, y = tf.from_pdf_points(100, 200, w, h)
+        px, py = tf.to_pdf_points(x, y, w, h)
+        assert abs(px - 100) < 1e-6 and abs(py - 200) < 1e-6
+    # a letter page fills the width of the screen: its left and right edges are the edges of the screen
+    assert abs(tf.to_pdf_points(-702, 0, 612, 792)[0]) < 1e-6 and abs(tf.to_pdf_points(702, 0, 612, 792)[0] - 612) < 1e-6
+
+
+class FakeSync:
+    """Cloud with one document: files by name, strokes encoded as JSON in the .rm (strokes_from_rm is replaced)."""
+
+    def __init__(self, doc_id: str, content: dict, strokes: dict[str, list]):
+        self.files = {f"{doc_id}.content": json.dumps(content).encode()}
+        self.files.update({f"{doc_id}/{pid}.rm": json.dumps(s).encode() for pid, s in strokes.items()})
+        self.doc_id = doc_id
+
+    def root(self):
+        return "r" * 64, 1
+
+    def entries(self, h, index_id="root"):
+        if index_id == "root":
+            return [["d" * 64, "0", self.doc_id, "3", "10"]]
+        return [[f"{abs(hash(n)):064x}"[:64], "0", n, "0", "1"] for n in self.files]
+
+    def get(self, h, name=""):
+        return self.files[name]
+
+
+@pytest.fixture()
+def fake_remarkable(monkeypatch):
+    if "httpx" not in sys.modules:
+        try:
+            import httpx  # noqa: F401
+        except ImportError:
+            fake = types.ModuleType("httpx")
+            fake.Client = object
+            fake.HTTPError = Exception
+            fake.Response = object
+            monkeypatch.setitem(sys.modules, "httpx", fake)
+    monkeypatch.setattr(tf, "strokes_from_rm",
+                        lambda data: [tf.Stroke(c, [tuple(p) for p in pts]) for c, pts in json.loads(data)])
+
+
+@needs_soffice
+def test_round_from_the_tablet(tmp_path: Path, fake_remarkable):
+    s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=tmp_path / "inbox",
+                    data_dir=tmp_path / "data")
+    claude = FakeClaude(_pages, inserts={1: ", surtout dans les neurones myélinisés"})
+    lp = Loop(s, Database(s.db_path), claude, uploader=lambda pdf, name: ("test", "doc-1"),
+              exporter=lambda src, dst: export.to_pdf(src, dst, "libreoffice"))
+    master = make_docx(s.docs_dir / "Chapitre.docx", TEXT)
+    lp.tick()
+    code = lp.db.one("SELECT code FROM documents")["code"]
+    assert lp.db.one("SELECT rm_id FROM versions")["rm_id"] == "doc-1"
+    sent = lp.vdir(code, 1) / "sent.pdf"
+    w, h = 612.0, 792.0
+
+    def rm(points):
+        return [list(tf.from_pdf_points(x, y, w, h)) for x, y in points]
+    x0, y0, x1, y1 = word_box(sent, 0, "très")
+    ex0, ey0, ex1, ey1 = word_box(sent, 0, "essentiel")
+    cx0, cy0, cx1, cy1 = word_box(sent, 0, "canaux")
+    mid = (y0 + y1) / 2
+    content = {"cPages": {"pages": [{"id": "p1", "redir": {"value": 0}}, {"id": "added"}]}}
+
+    # nothing written yet: no round, a message
+    empty = FakeSync("doc-1", content, {})
+    assert lp.fetch_from_tablet(code, sync=empty) is None
+    assert "Aucune annotation" in lp.db.one("SELECT message FROM documents")["message"]
+
+    cloud = FakeSync("doc-1", content, {
+        "p1": [["rouge", rm([(x0 - 1, mid), (x1 + 1, mid)])],
+               ["rouge", rm([(ex1 + 6, ey0 - 2), (ex1 + 9, ey0 - 6), (ex1 + 9, ey1)])],
+               ["bleu", rm([(cx0, cy1 + 2), (cx1 + 40, cy1 + 2)])]],
+        "added": [["noir", rm([(80, 100), (300, 100)])]]})
+    rid = lp.fetch_from_tablet(code, sync=cloud)
+    r = lp.db.one("SELECT * FROM rounds WHERE id=?", rid)
+    assert r["status"] == "APPLIQUE", r["message"]
+    assert (r["applied"], r["comments"], r["verify"]) == (2, 1, 0)
+    assert paragraph_texts(Document(str(master)).element.body)[0] == \
+        "Le transport rapide des ions est essentiel, surtout dans les neurones myélinisés."
+    assert lp.db.one("SELECT version FROM documents")["version"] == 2
+
+    # the same version cannot be applied twice
+    lp.db.query("SELECT 1")
+    with lp.db.tx() as c:
+        c.execute("UPDATE documents SET version=1")
+    assert lp.fetch_from_tablet(code, sync=cloud) is None
+    assert "déjà été traitée" in lp.db.one("SELECT message FROM documents")["message"]
