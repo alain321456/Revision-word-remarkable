@@ -362,8 +362,10 @@ class Loop:
                 sync = sync or remarkable._Sync(self.s.data_dir)
                 rm_id = v["rm_id"]
                 if not rm_id:
-                    log.info("Recherche de « %s » parmi les documents de la tablette (lent)", v["pdf_name"])
-                    rm_id = tf.find_document(sync, Path(v["pdf_name"]).stem)
+                    log.info("Recherche de « %s » parmi les documents de la tablette (version envoyée avant la mise à jour)",
+                             v["pdf_name"])
+                    rm_id = tf.find_document(sync, Path(v["pdf_name"]).stem,
+                                             (self.vdir(code, n) / "sent.pdf").stat().st_size)
                     if not rm_id:
                         raise tf.FetchError(f"« {Path(v['pdf_name']).stem} » introuvable sur la tablette")
                     with self.db.tx() as c:

@@ -193,12 +193,35 @@ def read_document(sync, doc_id: str) -> tuple[list[TabletPage], str]:
     return pages, fp.hexdigest()
 
 
-def find_document(sync, visible_name: str) -> str | None:
-    """Id of a document by its name (versions sent before the id was kept): reads the documents one by one, slow."""
+def find_document(sync, visible_name: str, pdf_size: int | None = None, workers: int = 12) -> str | None:
+    """Id of a document sent before ids were kept. The cloud has no search: each document must be opened. Fast path:
+    the document holds our PDF byte for byte, so the documents whose total size is closest to sent.pdf are opened first
+    (one request each, in parallel) and the one holding a .pdf of exactly that size wins; names only as a last resort."""
+    from concurrent.futures import ThreadPoolExecutor
     root_hash, _ = sync.root()
-    try:
-        for h, _typ, eid, _sub, _size in sync.entries(root_hash):
-            m = sync.meta(h, eid)
+    entries = sync.entries(root_hash)
+
+    def holds_pdf(e) -> bool:
+        try:
+            return any(f[2] == f"{e[2]}.pdf" and int(f[4]) == pdf_size for f in sync.entries(e[0], e[2]))
+        except Exception:  # noqa: BLE001 — one unreadable document does not stop the search
+            return False
+
+    if pdf_size:
+        sized = [e for e in entries if int(e[4] or 0) >= pdf_size]
+        unsized = [e for e in entries if int(e[4] or 0) == 0]
+        order = sorted(sized, key=lambda e: int(e[4]) - pdf_size) + unsized
+        with ThreadPoolExecutor(workers) as pool:
+            for k in range(0, len(order), workers * 2):
+                batch = order[k:k + workers * 2]
+                hits = [e for e, ok in zip(batch, pool.map(holds_pdf, batch)) if ok]
+                for e in hits:
+                    if len(hits) == 1 or sync.meta(e[0], e[2]).get("visibleName") == visible_name:
+                        return e[2]
+    try:  # last resort: the name of every document, in parallel
+        with ThreadPoolExecutor(workers) as pool:
+            metas = list(pool.map(lambda e: (e[2], sync.meta(e[0], e[2])), entries))
+        for eid, m in metas:
             if m.get("type") == "DocumentType" and m.get("visibleName") == visible_name and m.get("parent") != "trash":
                 return eid
         return None

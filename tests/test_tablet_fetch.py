@@ -117,3 +117,32 @@ def test_round_from_the_tablet(tmp_path: Path, fake_remarkable):
         c.execute("UPDATE documents SET version=1")
     assert lp.fetch_from_tablet(code, sync=cloud) is None
     assert "déjà été traitée" in lp.db.one("SELECT message FROM documents")["message"]
+
+
+def test_find_document_by_pdf_size_without_reading_names():
+    class Cloud:
+        def __init__(self):
+            self.docs = {f"d{i}": 50_000 + i * 997 for i in range(300)}  # id → size of its pdf
+            self.opened, self.named = 0, 0
+
+        def root(self):
+            return "r" * 64, 1
+
+        def entries(self, h, index_id="root"):
+            if index_id == "root":
+                return [["h" * 64, "0", d, "4", str(sz + 3000)] for d, sz in self.docs.items()]
+            self.opened += 1
+            return [["x" * 64, "0", f"{index_id}.pdf", "0", str(self.docs[index_id])],
+                    ["y" * 64, "0", f"{index_id}.metadata", "0", "300"]]
+
+        def meta(self, h, eid):
+            self.named += 1
+            return {"type": "DocumentType", "visibleName": "autre"}
+
+        def save_cache(self):
+            pass
+
+    c = Cloud()
+    target = c.docs["d217"]
+    assert tf.find_document(c, "REV-abcd v2 - Doc", target) == "d217"
+    assert c.opened <= 24 and c.named == 0
