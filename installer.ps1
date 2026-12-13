@@ -30,6 +30,9 @@ Write-Host "4/4 Vérifications..." -ForegroundColor Cyan
 & .venv\Scripts\python.exe -m pytest -q tests
 try { $w = New-Object -ComObject Word.Application; Write-Host "   Word trouvé : export PDF fidèle." -ForegroundColor Green; if ($w.Documents.Count -eq 0) { $w.Quit() } }
 catch { Write-Host "   Word introuvable : installez-le, ou LibreOffice (PDF_ENGINE=libreoffice dans .env)." -ForegroundColor Yellow }
+$cc = & .venv\Scripts\python.exe -c "from app.llm.claude_code import find_claude; print(find_claude() or '')"
+if ($cc) { Write-Host "   Claude Code trouvé : $cc (connectez-le une fois : claude, puis /login)." -ForegroundColor Green }
+else { Write-Host "   Claude Code introuvable : installez-le (https://claude.com/product/claude-code) ou mettez une clé API dans .env." -ForegroundColor Yellow }
 
 Write-Host ""
 Write-Host "Terminé. Double-cliquez « Révision reMarkable », jumelez la tablette, puis déposez un Word dans le dossier documents." -ForegroundColor Green

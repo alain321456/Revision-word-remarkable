@@ -25,7 +25,8 @@ Jalon J0 (voir CLAUDE.md, docs/architecture.md §4, §6, §11). Ne modifie pas l
    - Lance ink.detect sur chaque page (script dans scratch\) : chaque marque trouvée, bonne couleur, pas de faux positifs ?
      Règle au besoin les seuils de ink.color_masks (et dis-moi lesquels).
 5. Power Automate : je crée le flux de docs/power_automate.md ; le PDF arrive-t-il dans INBOX_DIR ? délai ?
-6. Avec la vraie clé Claude : l'agent traite le retour ; ouvre le Word : modifications suivies correctes ? commentaires ?
+6. Claude Code installé et connecté (claude puis /login ; AI_ENGINE=auto sans clé) : durée d'une page ? part des limites
+   du forfait consommée (/usage) ? Puis l'agent traite le retour ; ouvre le Word : modifications suivies correctes ? commentaires ?
    « À vérifier » justifiés ? Le Word s'ouvre-t-il sans réparation ? La v2 sur la tablette : surlignage jaune pâle visible
    sur l'écran couleur, commentaires absents ?
 Rapport : tableau risque → résultat → décision. Mets à jour « État d'avancement » de CLAUDE.md.

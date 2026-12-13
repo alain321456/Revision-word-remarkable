@@ -80,7 +80,10 @@ Les commentaires bleus sont dans le Word mais **jamais** dans le PDF renvoyé (c
    Si l'export n'a plus de couche texte : appariement par ressemblance d'image, dans l'ordre.
 3. **Encre** (`ink.py`) : rendu 150 ppp de la page envoyée et de la page annotée, recalage (corrélation de phase),
    différence, couleur en HSV (rouge / bleu / autre), traits proches regroupés en **marques** M1, M2… (boîtes en points).
-4. **Claude** (`llm/claude.py`, HTTPS direct, outil à schéma pydantic) : page annotée avec cadres verts et étiquettes,
+4. **Claude** — moteur au choix (`AI_ENGINE`) : **Claude Code** `claude -p` avec le forfait de l'utilisateur
+   (`llm/claude_code.py` : images écrites dans un dossier temporaire, seul l'outil Read permis, réponse = un objet JSON
+   validé, un nouvel essai si invalide, limites du forfait signalées en clair) ou **API** (`llm/claude.py`, HTTPS direct,
+   outil à schéma pydantic, clé + crédits). Même demande dans les deux cas : page annotée avec cadres verts et étiquettes,
    agrandissements des marques, **liste des lignes** (id, ¶, texte) et des marques (couleur, lignes proches) → opérations
    (`llm/schemas.py`). `cible` / `ancre` = copie exacte de mots de la liste des lignes, jamais une position. 10 marques
    par appel au plus. Pages ajoutées : transcription des blocs numérotés. Page blanche ignorée.
@@ -147,3 +150,4 @@ le raccourci du bureau rouvre la page de l'instance déjà lancée. `IDLE_QUIT_M
 - D6 : Word de référence modifié **directement**, en suivi des modifications, après sauvegarde ; jamais pendant qu'il est ouvert.
 - D7 : en cas de doute, **commentaire « ⚠ À vérifier »**, jamais de correction devinée.
 - D8 : fin de boucle = version revenue sans marque.
+- D9 : moteur IA par défaut = **forfait Claude Pro par Claude Code** (`claude -p`), clé API en option (`AI_ENGINE`).

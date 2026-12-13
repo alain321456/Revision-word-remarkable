@@ -7,7 +7,9 @@ modifications, et la version suivante repart sur la tablette avec les changement
 
 0. `git clone https://github.com/alain321456/Revision-word-remarkable C:\ToDo\Revision-word-remarkable` puis `cd C:\ToDo\Revision-word-remarkable`.
 1. `powershell -ExecutionPolicy Bypass -File .\installer.ps1` (Python, dépendances, `.env`, raccourcis, tests).
-2. Dans `.env` : `ANTHROPIC_API_KEY` (clé Claude) et `INBOX_DIR` (dossier OneDrive des retours).
+2. Claude : par défaut, votre **forfait Claude (Pro ou Max) par Claude Code** — installez Claude Code, lancez `claude`
+   une fois et faites `/login`. (Autre possibilité : une clé API dans `ANTHROPIC_API_KEY`, crédits prépayés.)
+   Dans `.env`, mettez aussi `INBOX_DIR` (dossier OneDrive des retours).
 3. Créer le flux Power Automate : `docs/power_automate.md`.
 4. Lancer « Révision reMarkable » et jumeler la tablette (code à 8 caractères de my.remarkable.com).
 
