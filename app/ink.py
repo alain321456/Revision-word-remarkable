@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-RED, BLUE, OTHER = "rouge", "bleu", "autre"
+RED, BLUE, BLACK, OTHER = "rouge", "bleu", "noir", "autre"  # red and black = corrections
 GUIDE = (0, 170, 70)  # label color drawn for Claude: green, never a pen color of the user
 
 
@@ -55,10 +55,12 @@ def color_masks(orig: np.ndarray, ann: np.ndarray) -> dict[str, np.ndarray]:
     changed = diff > 50
     red = changed & ((h <= 10) | (h >= 170)) & (s >= 80) & (v >= 60)
     blue = changed & (h >= 95) & (h <= 135) & (s >= 70) & (v >= 40)
-    other = (diff > 90) & ~red & ~blue
+    black = (diff > 90) & (v <= 110) & (s <= 90) & ~red & ~blue  # black / dark grey pen (corrections, like red)
+    other = (diff > 90) & ~red & ~blue & ~black
     k2 = np.ones((2, 2), np.uint8)
     return {RED: cv2.morphologyEx(red.astype(np.uint8), cv2.MORPH_OPEN, k2),
             BLUE: cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_OPEN, k2),
+            BLACK: cv2.morphologyEx(black.astype(np.uint8), cv2.MORPH_OPEN, k2),
             OTHER: cv2.morphologyEx(other.astype(np.uint8), cv2.MORPH_OPEN, k2)}
 
 
@@ -77,7 +79,7 @@ def detect(orig_img: Image.Image, ann_img: Image.Image, dpi: int) -> list[Mark]:
         for i in range(1, n):
             comp = (labels == i) & (mask > 0)
             count = int(comp.sum())
-            if count < min_px * (3 if color == OTHER else 1):
+            if count < min_px * (3 if color in (OTHER, BLACK) else 1):
                 continue
             ys, xs = np.nonzero(comp)
             marks.append(Mark("", color, float(xs.min() * scale), float(ys.min() * scale),

@@ -63,11 +63,11 @@ Word (DOCS_DIR) ─▶ copie d'affichage ─▶ PDF ─▶ code en pied de page 
 
 | Marque | Opération |
 |---|---|
-| **Rouge** — trait sur un ou plusieurs mots | `supprimer` |
-| **Rouge** — mots barrés + texte écrit au-dessus / à côté | `remplacer` |
-| **Rouge** — flèche partant d'un texte manuscrit vers un point du texte | `inserer` |
-| **Rouge** — flèche partant d'un mot/passage du document vers un autre endroit | `deplacer` |
-| **Rouge** — chiffre (1, 2, ①…) dans le texte + page ajoutée après la page, où le même chiffre précède le texte | `renvoi` (insertion longue) |
+| **Rouge ou noir** (même sens) — trait sur un ou plusieurs mots | `supprimer` |
+| **Rouge ou noir** — mots barrés + texte écrit au-dessus / à côté | `remplacer` |
+| **Rouge ou noir** — flèche partant d'un texte manuscrit vers un point du texte | `inserer` |
+| **Rouge ou noir** — flèche partant d'un mot/passage du document vers un autre endroit | `deplacer` |
+| **Rouge ou noir** — chiffre (1, 2, ①…) dans le texte + page ajoutée après la page, où le même chiffre précède le texte | `renvoi` (insertion longue) |
 | **Bleu** — texte manuscrit | `commentaire` Word (auteur `COMMENT_AUTHOR`), ancré sur le passage visé |
 | Autre couleur, marque ambiguë, illisible | `a_verifier` |
 
@@ -162,7 +162,7 @@ le raccourci du bureau rouvre la page de l'instance déjà lancée. `IDLE_QUIT_M
 - D1 : transport retour = **courriel de la tablette → Power Automate → dossier OneDrive** (pas de connexion à la boîte).
 - D2 : identification = **nom du fichier** `REV-xxxx vN - Titre.pdf` + **code en pied de page** de chaque page.
 - D3 : envoi = API sync reMarkable non officielle, module partagé avec `agent-taches` du dépôt `Personal-projects` (copie identique).
-- D4 : code de couleurs du §5 (rouge = corrections, bleu = commentaires) ; barré + mot au-dessus = remplacement.
+- D4 : code de couleurs du §5 (rouge ou noir = corrections, bleu = commentaires) ; barré + mot au-dessus = remplacement.
 - D5 : commentaires bleus **absents** du PDF renvoyé ; changements du tour en jaune pâle, « À vérifier » en orange pâle.
 - D6 : Word de référence modifié **directement**, en suivi des modifications, après sauvegarde ; jamais pendant qu'il est ouvert.
 - D7 : en cas de doute, **commentaire « ⚠ À vérifier »**, jamais de correction devinée.

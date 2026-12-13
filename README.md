@@ -23,11 +23,11 @@ L'agent démarre aussi à l'ouverture de session, sans fenêtre : la boucle tour
 
    | Couleur | Marque | Effet dans le Word |
    |---|---|---|
-   | Rouge | trait sur un mot | suppression |
-   | Rouge | mot barré + mot écrit au-dessus | remplacement |
-   | Rouge | flèche d'un texte écrit vers un point du texte | insertion |
-   | Rouge | flèche d'un passage du texte vers un autre endroit | déplacement |
-   | Rouge | chiffre ① dans le texte + page ajoutée après la page avec « ① texte… » | insertion longue |
+   | Rouge ou noir | trait sur un mot | suppression |
+   | Rouge ou noir | mot barré + mot écrit au-dessus | remplacement |
+   | Rouge ou noir | flèche d'un texte écrit vers un point du texte | insertion |
+   | Rouge ou noir | flèche d'un passage du texte vers un autre endroit | déplacement |
+   | Rouge ou noir | chiffre ① dans le texte + page ajoutée après la page avec « ① texte… » | insertion longue |
    | Bleu | texte écrit | commentaire Word |
    | Autre | — | « ⚠ À vérifier » |
 

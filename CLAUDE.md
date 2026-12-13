@@ -21,7 +21,7 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 - **L'IA propose, le code applique** : réponse validée (pydantic, `llm/schemas.py`) ; le texte visé est retrouvé par le code
   (copie exacte, d'abord dans la ligne marquée, sinon occurrence unique du paragraphe). **Aucune correction devinée** :
   tout doute → commentaire « ⚠ À vérifier » (D7). Toute marque non expliquée par Claude → « À vérifier ».
-- **Code de couleurs (§5)** : rouge = supprimer / remplacer (barré + mot) / insérer (flèche) / déplacer / renvoi (chiffre +
+- **Code de couleurs (§5)** : rouge **ou noir** = supprimer / remplacer (barré + mot) / insérer (flèche) / déplacer / renvoi (chiffre +
   page ajoutée) ; bleu = commentaire Word ; autre = à vérifier. À changer seulement avec `llm/prompts.py` et §5.
 - **PDF renvoyé** : modifications du tour en jaune pâle (`FFF3B0`), « À vérifier » en orange pâle (`FFD9B3`), **aucun
   commentaire** (choix de l'utilisateur). Le texte de la copie d'affichage = vue acceptée du Word (la carte des pages en dépend) :

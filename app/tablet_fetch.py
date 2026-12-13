@@ -25,9 +25,11 @@ from pypdf.generic import DecodedStreamObject, NameObject
 log = logging.getLogger(__name__)
 
 # colors drawn into the rebuilt PDF: the ones ink.py classifies (red = corrections, blue = comments, other = to check)
-RGB = {"rouge": (0.85, 0.12, 0.12), "bleu": (0.12, 0.25, 0.85), "noir": (0.12, 0.12, 0.12), "jaune": (0.98, 0.85, 0.2)}
+RGB = {"rouge": (0.85, 0.12, 0.12), "bleu": (0.12, 0.25, 0.85), "noir": (0.12, 0.12, 0.12), "jaune": (0.98, 0.85, 0.2),
+       "autre": (0.15, 0.6, 0.25)}
 # rmscene PenColor values → our colors (Paper Pro palette: red and blue are their own values)
-PEN_COLORS = {7: "rouge", 5: "rouge", 12: "rouge", 6: "bleu", 11: "bleu", 3: "jaune", 13: "jaune", 9: "jaune"}
+PEN_COLORS = {0: "noir", 1: "noir", 8: "noir", 7: "rouge", 5: "rouge", 12: "rouge", 6: "bleu", 11: "bleu",
+              3: "jaune", 13: "jaune", 9: "jaune", 4: "autre", 10: "autre"}  # black/grey = corrections like red
 HIGHLIGHTERS = {5, 18}  # rmscene Pen.HIGHLIGHTER_1 / HIGHLIGHTER_2
 
 
@@ -75,7 +77,7 @@ def _color_of(line) -> str:
         if b > 140 and r < 120:
             return "bleu"
     value = getattr(getattr(line, "color", None), "value", getattr(line, "color", None))
-    return PEN_COLORS.get(int(value) if isinstance(value, int) else -1, "noir")
+    return PEN_COLORS.get(int(value) if isinstance(value, int) else -1, "autre")
 
 
 def strokes_from_rm(data: bytes) -> list[Stroke]:

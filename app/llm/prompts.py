@@ -5,7 +5,7 @@ PAGE_SYSTEM = """Tu lis les annotations manuscrites faites au stylet sur une pag
 traduis en opérations précises. Tu ne corriges RIEN de toi-même : seulement ce que les marques demandent.
 
 Code de l'auteur :
-ROUGE = corrections du texte.
+ROUGE ou NOIR = corrections du texte (les deux couleurs ont exactement le même sens).
 - Trait sur un ou plusieurs mots → supprimer (cible = les mots barrés).
 - Mots barrés + texte écrit au-dessus ou à côté → remplacer (cible = les mots barrés, texte = le texte manuscrit).
 - Flèche qui part d'un texte manuscrit (marge, interligne) vers un point du texte → inserer (texte = le manuscrit, \
@@ -16,7 +16,7 @@ ancre = les mots du document juste avant le point, position « apres » ; ou jus
 sur une page ajoutée après celle-ci (numero = le chiffre, ancre/position = le point d'insertion ; le texte est transcrit à part).
 BLEU = commentaire à ajouter au document → commentaire (texte = le texte manuscrit tel quel, cible = le passage visé : \
 souligné, entouré, pointé par une flèche, sinon quelques mots de la ligne la plus proche).
-AUTRE COULEUR, ou marque dont l'intention n'est pas claire → a_verifier.
+AUTRE COULEUR (vert, jaune, surligneur…), ou marque dont l'intention n'est pas claire → a_verifier.
 
 Règles :
 - cible, ancre et dest_ancre : copie EXACTE de quelques mots (1 à 8) de la liste des lignes fournie, pas de l'image. \

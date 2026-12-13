@@ -68,7 +68,7 @@ def test_ink_colors_and_added_pages(tmp_path: Path):
     o = pagemap.render(tmp_path / "sent.pdf", 0, 150)
     a = pagemap.render(tmp_path / "back.pdf", 0, 150)
     marks = ink.detect(o, a, 150)
-    assert sorted(m.color for m in marks) == ["autre", "bleu", "rouge"]
+    assert sorted(m.color for m in marks) == ["bleu", "noir", "rouge"]
     red = next(m for m in marks if m.color == "rouge")
     assert abs(red.x0 - x0) < 4 and abs(red.x1 - x1) < 4 and red.y0 <= mid + 3 and red.y1 >= mid - 3
     assert ink.detect(o, o.copy(), 150) == []
