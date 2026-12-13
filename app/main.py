@@ -108,6 +108,11 @@ def main() -> None:
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request to the reMarkable cloud: too much
+    if not quiet:  # console mode: the journal is also written to data/logs/app.log (read back for troubleshooting)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        fh = logging.FileHandler(log_path, encoding="utf-8")
+        fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        logging.getLogger().addHandler(fh)
     server_file = settings.data_dir / "server.json"
     if not _single_instance(settings.data_dir / "app.lock"):
         try:  # already running: just reopen its page
