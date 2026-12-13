@@ -1,0 +1,11 @@
+.env
+documents/
+retours/
+data/
+scratch/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.lnk
+~$*

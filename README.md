@@ -1,0 +1,44 @@
+# Révision Word ↔ reMarkable
+
+Réviser un document Word au stylet sur la reMarkable Paper Pro : vos annotations reviennent dans le Word, en suivi des
+modifications, et la version suivante repart sur la tablette avec les changements surlignés.
+
+## Installation (une fois)
+
+0. `git clone https://github.com/alain321456/Revision-word-remarkable C:\ToDo\Revision-word-remarkable` puis `cd C:\ToDo\Revision-word-remarkable`.
+1. `powershell -ExecutionPolicy Bypass -File .\installer.ps1` (Python, dépendances, `.env`, raccourcis, tests).
+2. Dans `.env` : `ANTHROPIC_API_KEY` (clé Claude) et `INBOX_DIR` (dossier OneDrive des retours).
+3. Créer le flux Power Automate : `docs/power_automate.md`.
+4. Lancer « Révision reMarkable » et jumeler la tablette (code à 8 caractères de my.remarkable.com).
+
+L'agent démarre aussi à l'ouverture de session, sans fenêtre : la boucle tourne en arrière-plan.
+
+## Utilisation
+
+1. **Déposer** le fichier Word dans `documents\` (ou le dossier `DOCS_DIR`). La v1 arrive dans le dossier « Révision »
+   de la tablette : `REV-a3f2 v1 - Titre`.
+2. **Annoter** au stylet :
+
+   | Couleur | Marque | Effet dans le Word |
+   |---|---|---|
+   | Rouge | trait sur un mot | suppression |
+   | Rouge | mot barré + mot écrit au-dessus | remplacement |
+   | Rouge | flèche d'un texte écrit vers un point du texte | insertion |
+   | Rouge | flèche d'un passage du texte vers un autre endroit | déplacement |
+   | Rouge | chiffre ① dans le texte + page ajoutée après la page avec « ① texte… » | insertion longue |
+   | Bleu | texte écrit | commentaire Word |
+   | Autre | — | « ⚠ À vérifier » |
+
+3. **Renvoyer** : Partager › Envoyer par courriel → votre adresse Outlook.
+4. L'agent écrit les corrections dans le Word (suivi des modifications ; vos commentaires bleus en commentaires Word) et
+   envoie la **v2** : changements en **jaune pâle**, points à vérifier en **orange pâle**, sans les commentaires.
+5. On recommence. Une version renvoyée **sans aucune annotation** termine la révision.
+
+Si le Word est ouvert quand le retour arrive, l'agent attend que vous le fermiez (« Fermez le Word »).
+Une marque douteuse n'est jamais devinée : elle devient un commentaire « ⚠ À vérifier » dans le Word, avec l'image de la
+marque dans la fenêtre de l'agent (« Détails »).
+
+## Fenêtre de l'agent
+
+Documents en révision, version, état, derniers retours (modifications, commentaires, à vérifier), boutons « Ouvrir le Word »,
+« Renvoyer » (nouvelle version après des retouches à l'ordinateur), « Terminer ».

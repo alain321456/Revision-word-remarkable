@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Révision Word ↔ reMarkable</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/static/app.ico">
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">Révision Word ↔ reMarkable</div>
+  <div class="spacer"></div>
+  <span id="status" class="badge"></span>
+  <button id="btn-quit" class="ghost">Quitter</button>
+</header>
+
+<div id="banner" class="banner hidden"></div>
+
+<main>
+  <section id="pair" class="panel hidden">
+    <h2>Jumeler la tablette</h2>
+    <p class="hint">Une seule fois : ouvrez <a id="connect-link" target="_blank" rel="noopener"></a>, copiez le code à
+      8 caractères et collez-le ici.</p>
+    <div class="row"><input id="pair-code" maxlength="8" placeholder="abcd1234"> <button id="btn-pair" class="primary">Jumeler</button></div>
+  </section>
+
+  <section id="new-files" class="panel hidden">
+    <h2>Fichiers Word pas encore en révision</h2>
+    <div id="new-list"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Documents en révision</h2>
+    <p class="hint" id="where"></p>
+    <div id="docs"></div>
+    <p id="empty" class="hint hidden">Déposez un fichier Word dans le dossier ci-dessus : sa v1 part sur la tablette.</p>
+  </section>
+
+  <section id="detail" class="panel hidden">
+    <div class="row"><h2 id="detail-title"></h2><div class="spacer"></div><button id="detail-close" class="ghost">Fermer</button></div>
+    <div id="detail-list"></div>
+  </section>
+</main>
+
+<template id="tpl-doc">
+  <article class="doc">
+    <div class="row">
+      <div class="title"></div>
+      <span class="code pill"></span>
+      <span class="state pill"></span>
+      <div class="spacer"></div>
+      <button data-act="open">Ouvrir le Word</button>
+      <button data-act="resend" title="Nouvelle version à partir du Word tel qu'il est maintenant">Renvoyer</button>
+      <button data-act="upload" class="hidden">Réessayer l'envoi</button>
+      <button data-act="finish" class="ghost">Terminer</button>
+    </div>
+    <div class="message hint"></div>
+    <div class="rounds"></div>
+  </article>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
