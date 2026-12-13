@@ -105,12 +105,13 @@ class ClaudeCodeClient:
                     envelope = {}
                 text = envelope.get("result", "") if isinstance(envelope, dict) else ""
                 if code != 0 or envelope.get("is_error"):
+                    log.warning("claude -p : code %s ; sortie : %s ; erreurs : %s", code, (out or "")[:500], (err or "")[:500])
                     msg = (text or err or out).strip().splitlines()
                     detail = msg[0][:200] if msg else f"code {code}"
                     if re.search(r"limit|usage", detail, re.I):
                         raise LLMError(f"Limite d'utilisation du forfait atteinte : {detail}")
-                    if re.search(r"log ?in|auth|credential", detail, re.I):
-                        raise LLMError("Claude Code n'est pas connecté : lancez « claude » puis /login")
+                    if re.search(r"/login|log ?in|not logged|credential|invalid api key", detail, re.I):
+                        raise LLMError(f"Claude Code n'est pas connecté : lancez « claude » puis /login ({detail})")
                     raise LLMError(f"Claude Code a échoué : {detail}")
                 try:
                     return model.model_validate(_json_object(text))

@@ -85,7 +85,7 @@ def strokes_from_rm(data: bytes) -> list[Stroke]:
         from rmscene.scene_stream import SceneLineItemBlock
     except ImportError as e:
         raise FetchError("Bibliothèque rmscene absente : relancez installer.ps1") from e
-    out = []
+    out, raw_colors = [], []
     try:
         for block in read_blocks(io.BytesIO(data)):
             if not isinstance(block, SceneLineItemBlock):
@@ -96,10 +96,17 @@ def strokes_from_rm(data: bytes) -> list[Stroke]:
             tool = getattr(getattr(line, "tool", None), "value", getattr(line, "tool", None))
             out.append(Stroke(_color_of(line), [(float(p.x), float(p.y)) for p in line.points],
                               highlighter=tool in HIGHLIGHTERS))
+            raw_colors.append((getattr(getattr(line, "color", None), "value", getattr(line, "color", None)),
+                               getattr(line, "rgba", None), tool))
     except FetchError:
         raise
     except Exception as e:  # noqa: BLE001 — unknown version of the format
         raise FetchError(f"Traits de la tablette illisibles (format reMarkable inconnu : {type(e).__name__})") from e
+    if out:  # J0: real colour codes of the Paper Pro (color value, rgba, tool) and the extent of the strokes
+        xs = [x for s in out for x, _ in s.points]
+        ys = [y for s in out for _, y in s.points]
+        log.info("Traits : %d ; couleurs %s ; x %.0f..%.0f ; y %.0f..%.0f", len(out), sorted(set(map(str, raw_colors))),
+                 min(xs), max(xs), min(ys), max(ys))
     return out
 
 
@@ -125,14 +132,27 @@ def from_pdf_points(px: float, py: float, page_w: float, page_h: float, rm_w: fl
 
 
 # ------------------------------------------------------------------------------------------------- PDF
-def _ops(strokes: list[Stroke], w: float, h: float, rm_w: float, rm_h: float) -> bytes:
+def size_key(w: float, h: float) -> str:
+    return f"{round(w)}x{round(h)}"
+
+
+def mapper(w: float, h: float, rm_w: float, rm_h: float, calib: dict | None):
+    """reMarkable units → PDF points for a page of this size: the measured calibration if any, else the default fit."""
+    c = (calib or {}).get(size_key(w, h))
+    if c:
+        return lambda x, y: (c["a"] * x + c["b"], c["c"] * y + c["d"])
+    return lambda x, y: to_pdf_points(x, y, w, h, rm_w, rm_h)
+
+
+def _ops(strokes: list[Stroke], w: float, h: float, rm_w: float, rm_h: float, calib: dict | None = None) -> bytes:
+    to_pt = mapper(w, h, rm_w, rm_h, calib)
     parts = ["q 1 J 1 j"]
     for s in strokes:
         if len(s.points) < 1:
             continue
         r, g, b = RGB[s.color]
         width = 9 if s.highlighter else 1.8
-        pts = [to_pdf_points(x, y, w, h, rm_w, rm_h) for x, y in s.points]
+        pts = [to_pt(x, y) for x, y in s.points]
         if len(pts) == 1:
             pts = pts * 2
         parts.append(f"{width} w {r} {g} {b} RG")
@@ -142,7 +162,8 @@ def _ops(strokes: list[Stroke], w: float, h: float, rm_w: float, rm_h: float) ->
     return " ".join(parts).encode("latin-1")
 
 
-def build_annotated_pdf(sent: Path, pages: list[TabletPage], dst: Path, rm_w: float = 1404, rm_h: float = 1872) -> None:
+def build_annotated_pdf(sent: Path, pages: list[TabletPage], dst: Path, rm_w: float = 1404, rm_h: float = 1872,
+                        calib: dict | None = None) -> None:
     """The PDF the tablet would export: pages of sent.pdf (or blank pages) with the strokes drawn over them."""
     reader = PdfReader(str(sent))
     out, scratch = PdfWriter(), PdfWriter()
@@ -158,7 +179,7 @@ def build_annotated_pdf(sent: Path, pages: list[TabletPage], dst: Path, rm_w: fl
         if p.strokes:
             ov = scratch.add_blank_page(w, h)
             st = DecodedStreamObject()
-            st.set_data(_ops(p.strokes, w, h, rm_w, rm_h))
+            st.set_data(_ops(p.strokes, w, h, rm_w, rm_h, calib))
             ov[NameObject("/Contents")] = scratch._add_object(st)
             page.merge_page(ov)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -227,3 +248,65 @@ def find_document(sync, visible_name: str, pdf_size: int | None = None, workers:
         return None
     finally:
         sync.save_cache()
+
+
+# ------------------------------------------------------------------------------------------------- calibration
+# Targets as fractions of the page: the user draws a small circle on each cross of the calibration document; the centres
+# of the circles, in reMarkable units, against the crosses, in points, give the exact scale and offset of this tablet.
+TARGETS = [(0.15, 0.12), (0.85, 0.12), (0.15, 0.88), (0.85, 0.88)]
+CALIB_SIZES = [(612.0, 792.0), (595.28, 841.89)]  # Letter, A4
+
+
+def make_calibration_pdf(dst: Path) -> None:
+    w_ = PdfWriter()
+    font_ref = None
+    from pypdf.generic import DictionaryObject
+    for w, h in CALIB_SIZES:
+        page = w_.add_blank_page(w, h)
+        if font_ref is None:
+            font_ref = w_._add_object(DictionaryObject({
+                NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")}))
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font_ref})})
+        ops = ["q 0 0 0 RG 0.8 w"]
+        for fx, fy in TARGETS:
+            x, y = fx * w, h - fy * h
+            ops.append(f"{x - 12:.2f} {y:.2f} m {x + 12:.2f} {y:.2f} l S {x:.2f} {y - 12:.2f} m {x:.2f} {y + 12:.2f} l S")
+        label = "Calibration : faites un petit rond bien centre sur chaque croix (4), puis Lire la calibration."
+        ops.append(f"BT /F1 11 Tf {0.15 * w:.2f} {h / 2:.2f} Td ({label}) Tj ET Q")
+        st = DecodedStreamObject()
+        st.set_data(" ".join(ops).encode("latin-1"))
+        page[NameObject("/Contents")] = w_._add_object(st)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with open(dst, "wb") as f:
+        w_.write(f)
+
+
+def solve_calibration(strokes: list[Stroke], w: float, h: float) -> dict:
+    """Least squares x → a·x + b and y → c·y + d from the 4 circles (one quadrant each)."""
+    pts = [(sum(x for x, _ in s.points) / len(s.points), sum(y for _, y in s.points) / len(s.points))
+           for s in strokes if s.points]
+    if len(pts) < 4:
+        raise FetchError("Calibration : il faut un rond sur chacune des 4 croix")
+    mx = sorted(p[0] for p in pts)[len(pts) // 2]
+    my = sorted(p[1] for p in pts)[len(pts) // 2]
+    raw = []
+    for left, top in ((True, True), (False, True), (True, False), (False, False)):
+        q = [p for p in pts if (p[0] < mx) == left and (p[1] < my) == top]
+        if not q:
+            raise FetchError("Calibration : une croix n'a pas de rond")
+        raw.append((sum(p[0] for p in q) / len(q), sum(p[1] for p in q) / len(q)))
+
+    def fit(us, vs):
+        n = len(us)
+        mu, mv = sum(us) / n, sum(vs) / n
+        var = sum((u - mu) ** 2 for u in us)
+        a = sum((u - mu) * (v - mv) for u, v in zip(us, vs)) / var
+        return a, mv - a * mu
+    a, b = fit([r[0] for r in raw], [fx * w for fx, _ in TARGETS])
+    c, d = fit([r[1] for r in raw], [fy * h for _, fy in TARGETS])
+    err = max(max(abs(a * rx + b - fx * w), abs(c * ry + d - fy * h)) for (rx, ry), (fx, fy) in zip(raw, TARGETS))
+    if err > 12 or a <= 0 or c <= 0:
+        raise FetchError(f"Calibration incohérente (écart {err:.0f} pt) : refaites les ronds bien sur les croix")
+    return {"a": a, "b": b, "c": c, "d": d, "err": round(err, 1)}

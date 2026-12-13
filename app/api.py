@@ -72,6 +72,8 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
             "claude": getattr(claude, "name", "") if claude else "", "docs_dir": str(settings.docs_dir), "inbox_dir": str(settings.inbox_dir),
             "folder": settings.remarkable_folder, "busy": worker.busy(), "error": loop.inbox_error or worker.last_error,
             "changes": db.change_counter(),
+            "calibration": {"message": loop.calibration().get("message", ""),
+                            "sizes": sorted(loop.calibration().get("sizes", {}))},
         })
 
     async def action(request: Request):
@@ -139,6 +141,16 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
         remarkable.unpair(settings.data_dir)
         return JSONResponse({"ok": True})
 
+    async def calibration(request: Request):
+        what = request.path_params["what"]
+        if what == "send":
+            worker.submit(loop.calibration_send)
+        elif what == "read":
+            worker.submit(loop.calibration_read)
+        else:
+            return JSONResponse({"error": "Action inconnue"}, status_code=400)
+        return JSONResponse({"ok": True})
+
     async def quit_(request: Request):
         if on_quit:
             on_quit()
@@ -157,6 +169,7 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
         Route("/api/rounds/{rid:int}/image/{name:str}", round_image),
         Route("/api/remarkable/pair", pair, methods=["POST"]),
         Route("/api/remarkable", unpair, methods=["DELETE"]),
+        Route("/api/calibration/{what:str}", calibration, methods=["POST"]),
         Route("/api/quit", quit_, methods=["POST"]),
         Mount("/static", StaticFiles(directory=str(settings.web_dir))),
     ]

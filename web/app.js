@@ -137,6 +137,8 @@ async function refresh() {
   if (!s.auto_send) s.unregistered.forEach((n) => nl.append(el("div", { class: "row" }, el("span", { text: n }),
     el("button", { class: "primary", text: "Envoyer en révision", onclick: () => act("/api/enroll", { name: n }) }))));
   $("#new-files").classList.toggle("hidden", !nl.children.length);
+  const cal = s.calibration || { message: "", sizes: [] };
+  $("#calib-msg").textContent = cal.message || (cal.sizes.length ? `Calibrée (${cal.sizes.join(", ")})` : "Pas encore calibrée");
   if (s.changes === lastChanges) return;
   lastChanges = s.changes;
   const docs = $("#docs");
@@ -152,6 +154,8 @@ $("#btn-pair").addEventListener("click", async () => {
     refresh();
   } catch (e) { banner(e.message); }
 });
+$("#btn-calib-send").addEventListener("click", () => act("/api/calibration/send"));
+$("#btn-calib-read").addEventListener("click", () => act("/api/calibration/read"));
 $("#detail-close").addEventListener("click", () => { $("#detail").classList.add("hidden"); openRound = null; });
 $("#btn-quit").addEventListener("click", async () => {
   if (!confirm("Quitter l'agent ? Les retours de la tablette ne seront plus traités tant qu'il est fermé.")) return;

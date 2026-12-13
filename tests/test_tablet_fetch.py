@@ -146,3 +146,37 @@ def test_find_document_by_pdf_size_without_reading_names():
     target = c.docs["d217"]
     assert tf.find_document(c, "REV-abcd v2 - Doc", target) == "d217"
     assert c.opened <= 24 and c.named == 0
+
+
+def test_calibration_solves_scale_and_offset(tmp_path):
+    w, h = 612.0, 792.0
+    # a tablet whose grid differs from the default one: x' = 2.4·x + 800, y' = 2.5·y + 30 (reMarkable units)
+    def rm(px, py):
+        return (px * 2.4 - 800, py * 2.5 + 30)
+    strokes = []
+    for fx, fy in tf.TARGETS:
+        cx, cy = fx * w, fy * h
+        circle = [rm(cx + 4 * dx, cy + 4 * dy) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+        strokes.append(tf.Stroke("noir", circle))
+    cal = tf.solve_calibration(strokes, w, h)
+    to_pt = tf.mapper(w, h, 1404, 1872, {tf.size_key(w, h): cal})
+    px, py = to_pt(*rm(300, 400))
+    assert abs(px - 300) < 0.01 and abs(py - 400) < 0.01 and cal["err"] < 0.1
+    tf.make_calibration_pdf(tmp_path / "c.pdf")
+    from pypdf import PdfReader
+    assert len(PdfReader(str(tmp_path / "c.pdf")).pages) == 2
+
+
+def test_calibration_read_from_cloud(tmp_path, fake_remarkable):
+    s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=tmp_path / "inbox",
+                    data_dir=tmp_path / "data")
+    lp = Loop(s, Database(s.db_path), None, uploader=lambda pdf, name: "test")
+    lp._save_calibration({"pending": "cal-1"})
+    w, h = tf.CALIB_SIZES[0]
+    rounds = [[["noir", [[fx * w * 2.3 - 700 + dx, fy * h * 2.3 + dy] for dx, dy in ((3, 0), (0, 3), (-3, 0), (0, -3))]]
+               for fx, fy in tf.TARGETS]]
+    cloud = FakeSync("cal-1", {"cPages": {"pages": [{"id": "a", "redir": {"value": 0}}, {"id": "b", "redir": {"value": 1}}]}},
+                     {"a": rounds[0]})
+    lp.calibration_read(sync=cloud)
+    cal = lp.calibration()
+    assert "Letter" in cal["message"] and list(cal["sizes"]) == ["612x792"]

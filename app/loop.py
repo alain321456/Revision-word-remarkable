@@ -353,9 +353,11 @@ class Loop:
         if v is None or not v["sent_at"]:
             self._set_doc(code, d["status"], f"La v{n} n'est pas encore sur la tablette")
             return None
-        if self.db.one("SELECT 1 FROM rounds WHERE code=? AND n=? AND status NOT IN ('ERREUR')", code, n):
+        if self.db.one("SELECT 1 FROM rounds WHERE code=? AND n=? AND status NOT IN ('ERREUR', 'REMPLACE')", code, n):
             self._set_doc(code, d["status"], f"La v{n} a déjà été traitée : annotez la version suivante")
             return None
+        with self.db.tx() as c:  # a failed round of this version is replaced by this fetch
+            c.execute("UPDATE rounds SET status='REMPLACE' WHERE code=? AND n=? AND status='ERREUR'", (code, n))
         self._set_doc(code, "TRAITEMENT", f"Récupération de la v{n} sur la tablette…")
         try:
             with remarkable._lock_sync:
@@ -377,9 +379,63 @@ class Loop:
         if not any(p.strokes for p in pages):
             self._set_doc(code, "ENVOYE", f"Aucune annotation sur la v{n} pour l'instant (« Terminer » si elle est bonne)")
             return None
+        calib = self.calibration().get("sizes", {})
         dst = self.vdir(code, n) / f"tablette-{stamp_now().replace(':', '')}.pdf"
-        tf.build_annotated_pdf(self.vdir(code, n) / "sent.pdf", pages, dst, self.s.rm_width, self.s.rm_height)
-        return self.process_return(dst, digest=f"tablette:{code}:{n}:{fingerprint}", keep=True)
+        tf.build_annotated_pdf(self.vdir(code, n) / "sent.pdf", pages, dst, self.s.rm_width, self.s.rm_height, calib)
+        calib_tag = hashlib.sha256(json.dumps(calib, sort_keys=True).encode()).hexdigest()[:8]
+        return self.process_return(dst, digest=f"tablette:{code}:{n}:{fingerprint}:{calib_tag}", keep=True)
+
+    # ------------------------------------------------------------------------------------------------ calibration
+    def calibration(self) -> dict:
+        try:
+            return json.loads((self.s.data_dir / "calibration.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _save_calibration(self, cal: dict) -> None:
+        (self.s.data_dir / "calibration.json").write_text(json.dumps(cal, indent=1), encoding="utf-8")
+
+    def calibration_send(self) -> None:
+        """Calibration document (crosses) at the root of the tablet."""
+        from . import remarkable, tablet_fetch as tf
+        pdf = self.s.data_dir / "calibration" / "REV-CALIBRATION.pdf"
+        tf.make_calibration_pdf(pdf)
+        cal = self.calibration()
+        try:
+            cal["pending"] = remarkable.upload(self.s.data_dir, pdf, "Calibration révision.pdf")
+            cal["message"] = "Document « Calibration révision » sur la tablette : un petit rond sur chaque croix des 2 pages"
+        except remarkable.RemarkableError as e:
+            cal["message"] = f"Envoi de la calibration impossible : {e}"
+        self._save_calibration(cal)
+
+    def calibration_read(self, sync=None) -> None:
+        from . import remarkable, tablet_fetch as tf
+        cal = self.calibration()
+        if not cal.get("pending"):
+            cal["message"] = "Envoyez d'abord le document de calibration"
+            self._save_calibration(cal)
+            return
+        try:
+            with remarkable._lock_sync:
+                sync = sync or remarkable._Sync(self.s.data_dir)
+                pages, _ = tf.read_document(sync, cal["pending"])
+            done = []
+            for p in pages:
+                if p.source is None or p.source >= len(tf.CALIB_SIZES) or not p.strokes:
+                    continue
+                w, h = tf.CALIB_SIZES[p.source]
+                cal.setdefault("sizes", {})[tf.size_key(w, h)] = tf.solve_calibration(p.strokes, w, h)
+                done.append("Letter" if p.source == 0 else "A4")
+            cal["message"] = (f"Calibration enregistrée ({', '.join(done)}). Les prochaines récupérations l'utilisent."
+                              if done else "Aucun rond trouvé sur la calibration")
+        except (tf.FetchError, remarkable.RemarkableError) as e:
+            cal["message"] = str(e)
+        self._save_calibration(cal)
+        self.db_touch()
+
+    def db_touch(self) -> None:
+        with self.db.tx():
+            pass
 
     def finish(self, code: str) -> None:
         self._set_doc(code, "TERMINE", "Révision terminée à la main")
