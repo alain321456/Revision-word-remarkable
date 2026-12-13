@@ -107,6 +107,7 @@ def main() -> None:
         _redirect_to_log(log_path)
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request to the reMarkable cloud: too much
     server_file = settings.data_dir / "server.json"
     if not _single_instance(settings.data_dir / "app.lock"):
         try:  # already running: just reopen its page

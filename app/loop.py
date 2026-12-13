@@ -111,6 +111,9 @@ class Loop:
         from . import remarkable
         if not remarkable.is_paired(self.s.data_dir):
             raise remarkable.RemarkableError("Tablette non jumelée : entrez le code dans la fenêtre de l'agent")
+        known = self.s.remarkable_folder in remarkable._read_cfg(self.s.data_dir).get("folders", {})
+        log.info("Envoi de « %s » vers la tablette%s", name, "" if known else
+                 " (première fois : recherche du dossier parmi tous les documents de la tablette, quelques minutes)")
         try:
             remarkable.upload_to_folder(self.s.data_dir, pdf, name, self.s.remarkable_folder)
             return f"dossier « {self.s.remarkable_folder} »"
