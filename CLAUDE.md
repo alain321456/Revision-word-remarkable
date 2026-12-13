@@ -30,6 +30,8 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
   d'un dossier lit chaque document de la tablette au premier envoi, trop long).
 - **« Récupérer de la tablette » sur clic seulement** (`tablet_fetch.py`, rmscene) : jamais de récupération automatique ;
   une version déjà traitée n'est jamais réappliquée. Le courriel + Power Automate reste le chemin de secours.
+- **Calibration** (`data/calibration.json`) : la grille par défaut (1404×1872) décale les traits sur la Paper Pro ; toujours
+  calibrer (bouton) avant de juger la lecture des marques.
 - Module reMarkable : `app/remarkable.py` = **copie identique** de `agent-taches/app/remarkable.py` du dépôt `Personal-projects` (API non officielle) ;
   jeton dans `data/remarkable.json`, jamais recopié ni affiché.
 - L'IA ou la tablette absente, lente ou incohérente ne fait jamais planter la boucle : état `ERREUR` / `A_ENVOYER` + bouton.
@@ -61,7 +63,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 ## Commandes
 - Installer : `powershell -ExecutionPolicy Bypass -File .\installer.ps1`
 - Lancer avec console (dépannage) : `.venv\Scripts\python -m app`
-- Tests : `.venv\Scripts\python -m pytest -q` (26 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
+- Tests : `.venv\Scripts\python -m pytest -q` (29 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
 
 ## État d'avancement
 - [x] 2026-12-13 — application complète écrite dans le nuage (Linux) : boucle, moteur Word (suivi des modifications, commentaires,
@@ -70,5 +72,6 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
   `agent-taches` (dépôt `Personal-projects`) : courriel de la tablette avec pièce jointe `REV-xxxx vN` → tâche « Retour de révision » classée Terminé.
 - [x] 2026-12-13 — moteur « Claude Code » (`AI_ENGINE`) : le forfait Pro remplace la clé API (5 tests, Claude Code simulé).
 - [x] 2026-12-13 — « Récupérer de la tablette » (bouton) : traits lus dans le nuage, PDF reconstruit, même chaîne (3 tests, nuage simulé).
+- [x] 2026-12-13 — 1er essai réel : récupération OK (marques trouvées) mais traits décalés → calibration par 4 croix ; `claude -p` non connecté.
 - [ ] J0 sur le PC : export Word, envoi à la tablette, **format réel de l'export annoté** (couche texte, couleurs, taille), flux
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.

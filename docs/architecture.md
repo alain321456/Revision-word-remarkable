@@ -101,7 +101,10 @@ Autre chemin de retour, sans courriel : bouton **« Récupérer de la tablette �
    traits lus avec **rmscene** (couleur du stylo : rouge/bleu/autre ; surligneur = autre).
 4. Reconstruction du PDF que la tablette aurait exporté : pages de `sent.pdf` (couche texte et code REV gardés) + traits en
    vecteurs ; pages ajoutées = pages blanches avec leurs traits. Coordonnées : grille reMarkable `RM_WIDTH`×`RM_HEIGHT`
-   (1404×1872 à 226 ppp, x depuis le centre), page ajustée à l'écran, alignée en haut, centrée — **à vérifier en J0**.
+   (1404×1872 à 226 ppp, x depuis le centre), page ajustée à l'écran, alignée en haut, centrée — **remplacé par la
+   calibration** dès qu'elle existe : document « Calibration révision » (Letter + A4, 4 croix), un rond sur chaque croix,
+   « Lire la calibration » ajuste x → a·x + b et y → c·y + d par taille de page (`data/calibration.json`, écart < 12 pt).
+   Premier essai réel (Paper Pro) : traits décalés sans calibration.
 5. Aucun trait → message « Aucune annotation pour l'instant », aucun tour créé. Sinon : `process_return` (même chaîne que
    le courriel), empreinte = traits lus (un même état de la tablette n'est jamais traité deux fois).
 
