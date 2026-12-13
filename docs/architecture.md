@@ -54,7 +54,8 @@ Word (DOCS_DIR) ─▶ copie d'affichage ─▶ PDF ─▶ code en pied de page 
 4. **Carte des pages** (`pdf_ops/pagemap.py`) : lignes du PDF (pypdfium2, boîtes en points, origine en haut à gauche)
    alignées mot à mot (difflib, fenêtre glissante page par page) avec le texte des paragraphes de la copie d'affichage →
    pour chaque ligne : `para`, `start`, `end` (étendue de caractères dans le paragraphe).
-5. **Envoi** : `REV-a3f2 v2 - Titre.pdf` dans le dossier `REMARKABLE_FOLDER` (API sync non officielle, `app/remarkable.py`,
+5. **Envoi** : `REV-a3f2 v2 - Titre.pdf` à la **racine** de « Mon reMarkable » (`REMARKABLE_FOLDER` vide, défaut : un seul
+   document publié) ou dans le dossier `REMARKABLE_FOLDER` (le premier envoi lit alors chaque document de la tablette) (API sync non officielle, `app/remarkable.py`,
    copie de `agent-taches`, dépôt `Personal-projects`) ; repli à la racine si le format du nuage est illisible. Tablette injoignable → `A_ENVOYER`,
    nouvel essai toutes les 2 minutes et bouton « Réessayer l'envoi ». Une version n'est jamais perdue.
 

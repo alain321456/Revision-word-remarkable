@@ -26,7 +26,9 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 - **PDF renvoyé** : modifications du tour en jaune pâle (`FFF3B0`), « À vérifier » en orange pâle (`FFD9B3`), **aucun
   commentaire** (choix de l'utilisateur). Le texte de la copie d'affichage = vue acceptée du Word (la carte des pages en dépend) :
   jamais de nouveau paragraphe créé par l'agent (sauts de ligne `w:br`).
-- Envoi reMarkable : `app/remarkable.py` = **copie identique** de `agent-taches/app/remarkable.py` du dépôt `Personal-projects` (API non officielle) ;
+- Envoi reMarkable : **racine de « Mon reMarkable » par défaut** (`REMARKABLE_FOLDER` vide, choix de l'utilisateur : la recherche
+  d'un dossier lit chaque document de la tablette au premier envoi, trop long).
+- Module reMarkable : `app/remarkable.py` = **copie identique** de `agent-taches/app/remarkable.py` du dépôt `Personal-projects` (API non officielle) ;
   jeton dans `data/remarkable.json`, jamais recopié ni affiché.
 - L'IA ou la tablette absente, lente ou incohérente ne fait jamais planter la boucle : état `ERREUR` / `A_ENVOYER` + bouton.
 - Git : dépôt `Revision-word-remarkable` (**public**), branche `main`. **Ne jamais committer `.env`, `data/`, `documents/`, `retours/`,

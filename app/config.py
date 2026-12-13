@@ -49,7 +49,7 @@ class Settings:
     claude_model: str = "claude-sonnet-5-5"
     claude_url: str = "https://api.anthropic.com/v1/messages"
     pdf_engine: str = "word"                   # word | libreoffice
-    remarkable_folder: str = "Révision"
+    remarkable_folder: str = ""                # "" = root of « Mon reMarkable » (fast); a folder name = searched once
     auto_send_new: bool = True
     author: str = "Révision reMarkable"        # author of the tracked changes
     comment_author: str = "Commentaire (reMarkable)"
