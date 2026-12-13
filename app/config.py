@@ -42,6 +42,9 @@ class Settings:
     inbox_dir: Path = ROOT / "retours"         # annotated PDFs dropped by Power Automate
     data_dir: Path = ROOT / "data"
     web_dir: Path = ROOT / "web"
+    ai_engine: str = "auto"                    # auto | api | claude-code (auto: API if a key is set, else Claude Code)
+    claude_code_path: str = ""                 # claude.exe / claude.cmd if not found on PATH
+    claude_code_model: str = "sonnet"
     anthropic_api_key: str = ""
     claude_model: str = "claude-sonnet-5-5"
     claude_url: str = "https://api.anthropic.com/v1/messages"
@@ -62,8 +65,10 @@ class Settings:
         return self.data_dir / "app.db"
 
     @property
-    def llm_enabled(self) -> bool:
-        return bool(self.anthropic_api_key)
+    def engine(self) -> str:
+        if self.ai_engine in ("api", "claude-code"):
+            return self.ai_engine
+        return "api" if self.anthropic_api_key else "claude-code"
 
 
 def load(env_file: Path | None = None, **overrides) -> Settings:
@@ -75,6 +80,9 @@ def load(env_file: Path | None = None, **overrides) -> Settings:
     s.docs_dir = _path(env.get("DOCS_DIR", ""), s.docs_dir)
     s.inbox_dir = _path(env.get("INBOX_DIR", ""), s.inbox_dir)
     s.anthropic_api_key = env.get("ANTHROPIC_API_KEY", "")
+    s.ai_engine = env.get("AI_ENGINE", s.ai_engine).strip().lower() or "auto"
+    s.claude_code_path = env.get("CLAUDE_CODE_PATH", "")
+    s.claude_code_model = env.get("CLAUDE_CODE_MODEL", s.claude_code_model)
     s.claude_model = env.get("CLAUDE_MODEL", s.claude_model)
     s.claude_url = env.get("CLAUDE_URL", s.claude_url)
     s.pdf_engine = env.get("PDF_ENGINE", s.pdf_engine).lower()

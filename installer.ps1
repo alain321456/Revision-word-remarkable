@@ -17,7 +17,7 @@ if ($LASTEXITCODE -ne 0) { throw "Installation des dépendances impossible" }
 Write-Host "2/4 Fichier .env..." -ForegroundColor Cyan
 if (-not (Test-Path ".env")) {
   Copy-Item "config\.env.example" ".env"
-  $key = Read-Host "Clé API Anthropic (sk-ant-...) — Entrée pour plus tard"
+  $key = Read-Host "Clé API Claude (sk-ant-...) — Entrée pour utiliser votre forfait Claude par Claude Code"
   if ($key) { (Get-Content ".env") -replace '^ANTHROPIC_API_KEY=.*', "ANTHROPIC_API_KEY=$key" | Set-Content ".env" -Encoding UTF8 }
   $inbox = Read-Host "Dossier OneDrive des retours (ex. C:\Users\moi\OneDrive - Université Laval\Révision\En traitement) — Entrée pour plus tard"
   if ($inbox) { (Get-Content ".env") -replace '^INBOX_DIR=.*', "INBOX_DIR=$inbox" | Set-Content ".env" -Encoding UTF8 }

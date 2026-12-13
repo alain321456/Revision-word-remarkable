@@ -80,10 +80,14 @@ def build(settings, claude=None, uploader=None, exporter=None):
     """Services shared by main() and the tests."""
     from .db import Database
     from .llm.claude import ClaudeClient
+    from .llm.claude_code import ClaudeCodeClient, find_claude
     from .loop import Loop
     from .worker import Worker
-    if claude is None and settings.llm_enabled:
-        claude = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
+    if claude is None:
+        if settings.engine == "api" and settings.anthropic_api_key:
+            claude = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
+        elif settings.engine == "claude-code" and (exe := find_claude(settings.claude_code_path)):
+            claude = ClaudeCodeClient(exe, settings.claude_code_model)
     loop = Loop(settings, Database(settings.db_path), claude, uploader=uploader, exporter=exporter)
     return loop, Worker(loop, settings.poll_seconds), claude
 
@@ -140,7 +144,7 @@ def _run(args, settings, quiet: bool, server_file: Path) -> None:
     server_file.write_text(json.dumps({"port": port, "token": token, "pid": os.getpid()}), encoding="utf-8")
     url = f"http://127.0.0.1:{port}/?t={token}"
     logging.info("Démarré sur http://127.0.0.1:%d ; Word : %s ; retours : %s ; IA %s", port, settings.docs_dir,
-                 settings.inbox_dir, "Claude" if claude else "non configurée")
+                 settings.inbox_dir, getattr(claude, "name", "non configurée"))
     if not quiet:
         print(f"Interface : {url}\n(Ctrl+C pour quitter)")
 

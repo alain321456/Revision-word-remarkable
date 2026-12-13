@@ -123,7 +123,7 @@ async function showRound(doc, r) {
 async function refresh() {
   let s;
   try { s = await api("/api/state"); } catch (e) { banner(e.message); return; }
-  $("#status").textContent = [s.claude ? "Claude prêt" : "Claude non configuré (.env)",
+  $("#status").textContent = [s.claude ? `IA : ${s.claude}` : "Claude indisponible (Claude Code ou clé API)",
     s.paired ? `tablette jumelée (dossier « ${s.folder} »)` : "tablette non jumelée",
     s.busy ? "travail en cours…" : ""].filter(Boolean).join(" · ");
   if (s.error) banner(`Dernière erreur : ${s.error}`);

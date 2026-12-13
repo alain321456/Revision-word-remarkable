@@ -64,6 +64,8 @@ def image_block(img: Image.Image, max_side: int = IMAGE_MAX_SIDE) -> dict:
 
 
 class ClaudeClient:
+    name = "Claude (clé API)"
+
     def __init__(self, api_key: str, model: str, url: str = "https://api.anthropic.com/v1/messages",
                  transport: Transport | None = None):
         self.api_key, self.model, self.url = api_key, model, url

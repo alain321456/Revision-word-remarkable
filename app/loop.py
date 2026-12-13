@@ -248,8 +248,9 @@ class Loop:
         r = self.db.one("SELECT * FROM rounds WHERE id=?", rid)
         code, n = r["code"], r["n"]
         if self.claude is None:
-            self._set_round(rid, status="ERREUR", message="Clé ANTHROPIC_API_KEY absente du fichier .env")
-            self._set_doc(code, "ERREUR", "Annotations reçues, mais Claude n'est pas configuré (.env)")
+            self._set_round(rid, status="ERREUR", message="Claude indisponible : ni Claude Code installé, ni clé API")
+            self._set_doc(code, "ERREUR", "Annotations reçues, mais Claude n'est pas disponible (installez Claude Code "
+                                          "ou mettez une clé dans .env), puis « Relancer »")
             return
         self._set_doc(code, "TRAITEMENT", f"Lecture des annotations de la v{n}…")
         try:
