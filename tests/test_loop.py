@@ -175,3 +175,13 @@ def test_mark_claude_did_not_explain_is_checked_by_the_user(tmp_path: Path):
     assert (r["applied"], r["comments"], r["verify"]) == (0, 0, 1)
     c = list(Document(str(lp.s.docs_dir / "Doc.docx")).comments)[0]
     assert "non interprétée" in c.text and "p1-M1.png" in c.text
+
+
+def test_unreachable_return_folder_does_not_stop_the_agent(tmp_path: Path):
+    blocker = tmp_path / "fichier"
+    blocker.write_text("x")
+    s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=blocker / "En traitement",
+                    data_dir=tmp_path / "data")
+    lp = Loop(s, Database(s.db_path), None, uploader=lambda pdf, name: "test")
+    assert "INBOX_DIR" in lp.inbox_error
+    lp.scan_inbox()  # no exception

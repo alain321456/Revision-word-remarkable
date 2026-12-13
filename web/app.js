@@ -126,7 +126,7 @@ async function refresh() {
   $("#status").textContent = [s.claude ? `IA : ${s.claude}` : "Claude indisponible (Claude Code ou clé API)",
     s.paired ? `tablette jumelée (dossier « ${s.folder} »)` : "tablette non jumelée",
     s.busy ? "travail en cours…" : ""].filter(Boolean).join(" · ");
-  if (s.error) banner(`Dernière erreur : ${s.error}`);
+  if (s.error) banner(s.error.startsWith("Dossier") ? s.error : `Dernière erreur : ${s.error}`);
   $("#pair").classList.toggle("hidden", s.paired);
   const link = $("#connect-link");
   link.textContent = s.connect_url;

@@ -18,9 +18,10 @@ Write-Host "2/4 Fichier .env..." -ForegroundColor Cyan
 if (-not (Test-Path ".env")) {
   Copy-Item "config\.env.example" ".env"
   $key = Read-Host "Clé API Claude (sk-ant-...) — Entrée pour utiliser votre forfait Claude par Claude Code"
-  if ($key) { (Get-Content ".env") -replace '^ANTHROPIC_API_KEY=.*', "ANTHROPIC_API_KEY=$key" | Set-Content ".env" -Encoding UTF8 }
-  $inbox = Read-Host "Dossier OneDrive des retours (ex. C:\Users\moi\OneDrive - Université Laval\Révision\En traitement) — Entrée pour plus tard"
-  if ($inbox) { (Get-Content ".env") -replace '^INBOX_DIR=.*', "INBOX_DIR=$inbox" | Set-Content ".env" -Encoding UTF8 }
+  if ($key) { (Get-Content ".env" -Encoding UTF8) -replace '^ANTHROPIC_API_KEY=.*', "ANTHROPIC_API_KEY=$key" | Set-Content ".env" -Encoding UTF8 }
+  $inbox = Read-Host "Chemin COMPLET du dossier OneDrive des retours (le vôtre, il doit exister) — Entrée pour plus tard"
+  if ($inbox -and -not (Test-Path $inbox)) { Write-Host "   Dossier introuvable : laissé vide, à corriger dans .env." -ForegroundColor Yellow; $inbox = "" }
+  if ($inbox) { (Get-Content ".env" -Encoding UTF8) -replace '^INBOX_DIR=.*', "INBOX_DIR=$inbox" | Set-Content ".env" -Encoding UTF8 }
 } else { Write-Host "   .env existe déjà : inchangé." }
 
 Write-Host "3/4 Raccourcis..." -ForegroundColor Cyan

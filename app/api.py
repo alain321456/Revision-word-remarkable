@@ -70,7 +70,7 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
             "documents": docs, "unregistered": loop.unregistered(), "auto_send": settings.auto_send_new,
             "paired": remarkable.is_paired(settings.data_dir), "connect_url": remarkable.CONNECT_URL,
             "claude": getattr(claude, "name", "") if claude else "", "docs_dir": str(settings.docs_dir), "inbox_dir": str(settings.inbox_dir),
-            "folder": settings.remarkable_folder, "busy": worker.busy(), "error": worker.last_error,
+            "folder": settings.remarkable_folder, "busy": worker.busy(), "error": loop.inbox_error or worker.last_error,
             "changes": db.change_counter(),
         })
 

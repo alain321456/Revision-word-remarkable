@@ -68,8 +68,23 @@ class Loop:
         self.exporter = exporter or (lambda src, dst: export.to_pdf(src, dst, settings.pdf_engine))
         self._seen: dict[str, tuple[int, float, int]] = {}
         self._last_send_retry = 0.0
-        for d in (settings.docs_dir, settings.inbox_dir, settings.data_dir):
+        self.inbox_error = ""
+        for d in (settings.docs_dir, settings.data_dir):
             d.mkdir(parents=True, exist_ok=True)
+        self._inbox_ready()
+
+    def _inbox_ready(self) -> bool:
+        """The return folder (OneDrive) may be missing or mistyped in .env: never a crash, a message in the window."""
+        try:
+            self.s.inbox_dir.mkdir(parents=True, exist_ok=True)
+            self.inbox_error = ""
+            return True
+        except OSError as e:
+            msg = f"Dossier des retours inaccessible : {self.s.inbox_dir} — corrigez INBOX_DIR dans .env puis relancez l'agent"
+            if msg != self.inbox_error:
+                log.warning("%s (%s)", msg, e)
+            self.inbox_error = msg
+            return False
 
     # ------------------------------------------------------------------------------------------------ helpers
     def vdir(self, code: str, n: int) -> Path:
@@ -180,6 +195,8 @@ class Loop:
     # ------------------------------------------------------------------------------------------------ return
     def scan_inbox(self) -> None:
         """A PDF is taken once its size has not changed for two scans (Power Automate / OneDrive may still write it)."""
+        if not self._inbox_ready():
+            return
         for f in sorted(self.s.inbox_dir.glob("*.pdf")):
             try:
                 st = f.stat()
