@@ -283,14 +283,17 @@ class Loop:
         r = self.db.one("SELECT * FROM rounds WHERE id=?", rid)
         code, n = r["code"], r["n"]
         if self.claude is None:
-            self._set_round(rid, status="ERREUR", message="Claude indisponible : ni Claude Code installé, ni clé API")
+            self._set_round(rid, status="ERREUR", message="IA indisponible : ni Claude Code installé, ni clé API")
             self._set_doc(code, "ERREUR", "Annotations reçues, mais Claude n'est pas disponible (installez Claude Code "
                                           "ou mettez une clé dans .env), puis « Relancer »")
             return
         self._set_doc(code, "TRAITEMENT", f"Lecture des annotations de la v{n}…")
         try:
-            plan = interpret.analyze(self.claude, self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n,
-                                     self.rdir(rid))
+            if hasattr(self.claude, "analyze"):  # whole-round engine (AI_ENGINE=ollama, app/vlm/engine.py)
+                plan = self.claude.analyze(self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n, self.rdir(rid))
+            else:
+                plan = interpret.analyze(self.claude, self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n,
+                                         self.rdir(rid))
         except LLMError as e:
             self._set_round(rid, status="ERREUR", message=str(e))
             self._set_doc(code, "ERREUR", f"Lecture des annotations impossible : {e}")

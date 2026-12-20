@@ -1,7 +1,8 @@
 # Révision Word ↔ reMarkable — variante VLM local
 
 > Branche `vlm-local` : essai de modèles vision **locaux** (Ollama) à la place de Claude, et comparaison :
-> voir `docs/pipeline_vlm.md`. L'application d'origine fonctionne ici à l'identique.
+> voir `docs/pipeline_vlm.md`. L'application d'origine fonctionne ici à l'identique ; avec `AI_ENGINE=ollama` dans
+> `.env` (Ollama installé, `ollama pull qwen3-vl:8b`), les annotations sont lues par le modèle local.
 
 Réviser un document Word au stylet sur la reMarkable Paper Pro : vos annotations reviennent dans le Word, en suivi des
 modifications, et la version suivante repart sur la tablette avec les changements surlignés.

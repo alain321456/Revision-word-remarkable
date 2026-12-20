@@ -76,6 +76,28 @@ def _free_port(host: str) -> int:
         return s.getsockname()[1]
 
 
+def make_ollama_engine(settings, client=None):
+    """Local vision model (AI_ENGINE=ollama); Claude, when available, still transcribes the pages added on the tablet."""
+    import json as _json
+
+    from .llm.claude import ClaudeClient
+    from .llm.claude_code import ClaudeCodeClient, find_claude
+    from .llm.ollama import OllamaClient
+    from .vlm.engine import ROOT as VLM_ROOT, VlmEngine, load_config
+    cfg = load_config()
+    if settings.ollama_url:
+        cfg.ollama_url = settings.ollama_url
+    model = settings.ollama_model or next((m.name for m in cfg.models if m.enabled), "qwen2.5vl:7b")
+    reader = None
+    if settings.anthropic_api_key:
+        reader = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
+    elif exe := find_claude(settings.claude_code_path):
+        reader = ClaudeCodeClient(exe, settings.claude_code_model)
+    return VlmEngine(client or OllamaClient(cfg.ollama_url, cfg.timeout_s, cfg.keep_alive), model, cfg,
+                     (VLM_ROOT / "prompts" / "system_vlm.txt").read_text(encoding="utf-8"),
+                     _json.loads((VLM_ROOT / "config" / "lexicon.json").read_text(encoding="utf-8")), reader)
+
+
 def build(settings, claude=None, uploader=None, exporter=None):
     """Services shared by main() and the tests."""
     from .db import Database
@@ -88,6 +110,8 @@ def build(settings, claude=None, uploader=None, exporter=None):
             claude = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
         elif settings.engine == "claude-code" and (exe := find_claude(settings.claude_code_path)):
             claude = ClaudeCodeClient(exe, settings.claude_code_model)
+        elif settings.engine == "ollama":
+            claude = make_ollama_engine(settings)
     loop = Loop(settings, Database(settings.db_path), claude, uploader=uploader, exporter=exporter)
     return loop, Worker(loop, settings.poll_seconds), claude
 

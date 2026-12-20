@@ -19,7 +19,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 COOKIE = "rw_token"
-IMAGE_RE = re.compile(r"^(p\d+-(M\d+|page)|ajout-\d+)\.png$")
+IMAGE_RE = re.compile(r"^(p\d+-(M\d+|P\d+|page)|ajout-\d+)\.png$")
 
 
 class Guard(BaseHTTPMiddleware):

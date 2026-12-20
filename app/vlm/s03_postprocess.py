@@ -271,6 +271,7 @@ def plan_path(run_dir: Path, model: str) -> Path:
 
 
 def write(run_dir: Path, clean: CleanPrediction, plan: dict) -> None:
+    (run_dir / "predictions").mkdir(parents=True, exist_ok=True)
     clean_path(run_dir, clean.model).write_text(clean.model_dump_json(indent=1), encoding="utf-8")
     plan_path(run_dir, clean.model).write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
 

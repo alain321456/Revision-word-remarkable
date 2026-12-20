@@ -42,7 +42,9 @@ class Settings:
     inbox_dir: Path = ROOT / "retours"         # annotated PDFs dropped by Power Automate
     data_dir: Path = ROOT / "data"
     web_dir: Path = ROOT / "web"
-    ai_engine: str = "auto"                    # auto | api | claude-code (auto: API if a key is set, else Claude Code)
+    ai_engine: str = "auto"                    # auto | api | claude-code | ollama (auto: API if a key is set, else Claude Code)
+    ollama_url: str = ""                       # "" = config/models.json (http://127.0.0.1:11434)
+    ollama_model: str = ""                     # "" = first enabled model of config/models.json
     claude_code_path: str = ""                 # claude.exe / claude.cmd if not found on PATH
     claude_code_model: str = "sonnet"
     anthropic_api_key: str = ""
@@ -68,7 +70,7 @@ class Settings:
 
     @property
     def engine(self) -> str:
-        if self.ai_engine in ("api", "claude-code"):
+        if self.ai_engine in ("api", "claude-code", "ollama"):
             return self.ai_engine
         return "api" if self.anthropic_api_key else "claude-code"
 
@@ -84,6 +86,8 @@ def load(env_file: Path | None = None, **overrides) -> Settings:
     s.anthropic_api_key = env.get("ANTHROPIC_API_KEY", "")
     s.ai_engine = env.get("AI_ENGINE", s.ai_engine).strip().lower() or "auto"
     s.claude_code_path = env.get("CLAUDE_CODE_PATH", "")
+    s.ollama_url = env.get("OLLAMA_URL", "").strip()
+    s.ollama_model = env.get("OLLAMA_MODEL", "").strip()
     s.claude_code_model = env.get("CLAUDE_CODE_MODEL", s.claude_code_model)
     s.claude_model = env.get("CLAUDE_MODEL", s.claude_model)
     s.claude_url = env.get("CLAUDE_URL", s.claude_url)

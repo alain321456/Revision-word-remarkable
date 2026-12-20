@@ -169,3 +169,4 @@ le raccourci du bureau rouvre la page de l'instance déjà lancée. `IDLE_QUIT_M
 - D8 : fin de boucle = version revenue sans marque.
 - D10 : retour possible **depuis la tablette sur clic** (« Récupérer de la tablette »), le courriel reste en secours.
 - D9 : moteur IA par défaut = **forfait Claude Pro par Claude Code** (`claude -p`), clé API en option (`AI_ENGINE`).
+- D11 (branche `vlm-local`) : `AI_ENGINE=ollama` = modèle vision local, un paragraphe annoté par appel (`docs/pipeline_vlm.md`).

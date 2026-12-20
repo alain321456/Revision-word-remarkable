@@ -4,7 +4,7 @@ Branche `vlm-local` du projet `Revision-word-remarkable` : essayer une lecture d
 (Ollama) au lieu de Claude, et les **comparer** sur un banc d'essai. L'idée : un pipeline découplé par **contrats JSON** ;
 Python fait toute la géométrie et l'écriture Word, l'IA locale ne reçoit que de petites tâches visuelles (un paragraphe à la fois).
 
-État : **V1 à V4 faites** (découpage, lecture par Ollama, nettoyage, Word de test, banc d'essai). Reste : essais réels, V5, V6. Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
+État : **V1 à V4 et V6 faites** (banc d'essai complet + moteur `AI_ENGINE=ollama` dans l'application). Reste : essais réels sur le PC, V5. Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
 
 ```
 [documents/X.docx] + [retour annoté .pdf]   (ou une version déjà traitée : data/versions/<code>/v<n>/)
@@ -156,4 +156,9 @@ d'affichage de la version).
 - **V4** — `gold` (modèle pré-rempli) + `bench` (fait, 4 tests : deux modèles simulés). Sur le PC : saisir le gold
   de 2–3 pages, lancer `bench` ; premier rapport comparatif.
 - **V5** — choix du modèle et du prompt.
-- **V6** — moteur `AI_ENGINE=ollama` dans la boucle (V-D3), réglages dans `.env`, tests avec Ollama simulé.
+- **V6** — moteur `AI_ENGINE=ollama` (fait, 4 tests : tour complet, Ollama coupé puis « Relancer », retour sans encre).
+  `app/vlm/engine.py` : `analyze()` = s01 → s02 (`OLLAMA_MODEL`, défaut = premier modèle activé) → s03 → `plan.json`
+  (même format) ; la boucle l'appelle à la place de `interpret.analyze`. Fichiers de travail dans `retour-<id>\vlm\`
+  (réutilisables par le banc : `python -m app.vlm bench --run data\versions\<code>\v<n>\retour-<id>\vlm`) ; images des
+  tranches copiées à côté de `plan.json` (`pN-PK.png`, servies par la fenêtre). Pages ajoutées : Claude s'il est
+  disponible (clé ou Claude Code), sinon « À vérifier ». Réglages `.env` : `AI_ENGINE=ollama`, `OLLAMA_MODEL`, `OLLAMA_URL`.

@@ -4,7 +4,7 @@
 > locaux 7B–8B (Ollama)** et un **banc d'essai** comparatif. Plan, contrats et jalons V0–V5 : `docs/pipeline_vlm.md`.
 > Code : `app/vlm/` (s01_extract → s04), `config/models.json`, `config/lexicon.json`, `prompts/system_vlm.txt`.
 > Le banc travaille sur des **copies** (`work/`, `output/`, non versionnés) ; le Word de référence n'est jamais touché.
-> Décisions (§4 du plan) : **aucune nouvelle dépendance**, modèles **7B–8B**, **intégration** future en moteur `AI_ENGINE=ollama`.
+> Décisions (§4 du plan) : **aucune nouvelle dépendance**, modèles **7B–8B**, **intégré** : moteur `AI_ENGINE=ollama` (V6).
 
 Application locale Windows 11 : un Word déposé dans `DOCS_DIR` part en PDF sur la reMarkable Paper Pro ; l'utilisateur annote
 au stylet (rouge = corrections, bleu = commentaires) et renvoie par courriel ; Power Automate dépose le PDF dans `INBOX_DIR` ;
@@ -24,6 +24,8 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 - **Moteur IA** (`AI_ENGINE`) : `claude-code` = forfait Pro de l'utilisateur par `claude -p` (`llm/claude_code.py` : images dans
   un dossier temporaire, outil Read seul, réponse JSON, jamais de clé transmise) ; `api` = clé + crédits (`llm/claude.py`) ;
   `auto` = clé si présente, sinon Claude Code. L'utilisateur préfère son forfait Pro (pas de clé payante).
+  `ollama` (branche `vlm-local`) = modèle vision local (`app/vlm/engine.py` : s01 → s02 → s03, même `plan.json`,
+  `OLLAMA_MODEL` / `OLLAMA_URL`) ; pages ajoutées transcrites par Claude s'il est là, sinon « À vérifier ».
 - **L'IA propose, le code applique** : réponse validée (pydantic, `llm/schemas.py`) ; le texte visé est retrouvé par le code
   (copie exacte, d'abord dans la ligne marquée, sinon occurrence unique du paragraphe). **Aucune correction devinée** :
   tout doute → commentaire « ⚠ À vérifier » (D7). Toute marque non expliquée par Claude → « À vérifier ».
@@ -87,4 +89,5 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - [x] 2026-12-20 — V2 `app/llm/ollama.py` (urllib, sans proxy) + `s02_infer` : demande par tranche, lecture tolérante, 1 nouvel essai, mesures (temps, jetons, mémoire) ; `python -m app.vlm infer` (11 tests).
 - [x] 2026-12-20 — V3 `s03_postprocess` (lexique, ancres exactes/sous l'encre/floues, cohérence couleur, conflits, oublis → « À vérifier ») + `s04_apply_docx` (copie du Word par `apply.apply_plan`) ; `post`, `apply` (7 tests, chaîne complète).
 - [x] 2026-12-20 — V4 `gold` (gold_standard.json pré-rempli depuis un modèle, jamais écrasé) + `bench` (F1, ratures, CER, signalements, JSON, ancrage, vitesse, mémoire ; rapport .md + .csv, écarts) (4 tests).
-- [ ] V1–V4 sur un vrai retour (PC, Ollama, gold de 2–3 pages) ; V5 choix ; V6 `AI_ENGINE=ollama`.
+- [x] 2026-12-20 — V6 moteur `AI_ENGINE=ollama` dans la boucle (`app/vlm/engine.py`, `main.make_ollama_engine`) : même `plan.json`, images `pN-PK.png` servies, Ollama absent → ERREUR + « Relancer », retour sans encre → aucun appel (4 tests).
+- [ ] Sur le PC : Ollama + 3 modèles, V1–V4 sur un vrai retour (gold de 2–3 pages), V5 choix du modèle (`OLLAMA_MODEL`) et du prompt.
