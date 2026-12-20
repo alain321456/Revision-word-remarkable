@@ -4,7 +4,7 @@ Branche `vlm-local` du projet `Revision-word-remarkable` : essayer une lecture d
 (Ollama) au lieu de Claude, et les **comparer** sur un banc d'essai. L'idée : un pipeline découplé par **contrats JSON** ;
 Python fait toute la géométrie et l'écriture Word, l'IA locale ne reçoit que de petites tâches visuelles (un paragraphe à la fois).
 
-État : **préparation** (contrats, configuration, squelette `app/vlm/`). Rien n'est encore branché à la boucle de l'application.
+État : **V1 faite** (découpage `s01_extract`). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
 
 ```
 [documents/X.docx] + [retour annoté .pdf]   (ou une version déjà traitée : data/versions/<code>/v<n>/)
@@ -63,8 +63,10 @@ départ : ils passent par `flag_arrow` → « À vérifier ». À rouvrir si le 
 
 ### s01_extract
 1. Pages appariées (`interpret.match_pages`), encre détectée par page (`ink.detect`, ou traits rmscene si le retour vient de la tablette).
-2. Chaque marque est rattachée aux lignes qu'elle touche (`interpret._touched`) → paragraphe(s) ; marque en marge → ¶ le
-   plus proche verticalement. Une marque qui touche plusieurs ¶ éloignés (longue flèche) est notée pour `flag_arrow`.
+2. Chaque marque est rattachée au ¶ dont elle recouvre le plus les lignes (`s01_extract.attach`) ; en marge → ¶ de la
+   ligne la plus proche (≤ 36 pt). Plusieurs ¶ recouverts → ¶ principal + `far` (longue flèche, déplacement).
+   Aucune ligne de texte proche (en-tête, pied de page, zone vide) → **marque orpheline** (`orphans`, image `pN-Mk.png`).
+   Pages ajoutées sur la tablette → `insert_pages` (image `ajout-N.png`), pas envoyées au VLM.
 3. Par paragraphe annoté : boîte = union des lignes du ¶ + marques rattachées + marges (défaut 28 pt, réglable) ;
    rendu 200 ppp ; **cadre fin** autour du ¶ cible (couleur de guide verte `ink.GUIDE`, jamais une couleur de stylo).
 4. Écrit `manifest.json` + `slices/*.png`. Aucun appel IA.
@@ -97,21 +99,26 @@ Sortie : `benchmark_report.md` + `.csv`.
 `plan_<modele>.json` → `apply.apply_plan` sur une **copie** du Word (`output/<document>_revise_<modele>.docx`) ;
 auteur `reMarkable-AI (<modele>)`. Le Word de référence n'est jamais touché par le banc d'essai.
 
-## 4. Décisions à prendre (avant d'écrire le code)
+## 4. Décisions (2026-12-20, avec l'utilisateur)
 
-- **V-D1 Dépendances.** CLAUDE.md interdit d'en ajouter sans accord. Proposition : aucune (urllib pour Ollama,
-  `difflib` au lieu de `rapidfuzz`, JSON au lieu de YAML pour `models`). Sinon : `rapidfuzz`, `PyYAML`, `PyMuPDF`.
-- **V-D2 Matériel.** GPU / mémoire du PC Windows ? (8B en Q4 ≈ 6 Go de VRAM ; sinon CPU, très lent.)
-- **V-D3 Intégration.** Après le banc : nouveau moteur `AI_ENGINE=ollama` dans la boucle (même `plan.json`), ou outil
-  séparé seulement ?
-- **V-D4 Langue des opérations.** Noms anglais (`delete`…) dans le contrat VLM, prompt en français (convention du projet).
-- **V-D5 Dépôt.** Branche `vlm-local` du même dépôt ; fusion dans `main` seulement une fois un modèle retenu.
+- **V-D1 Dépendances : aucune nouvelle.** urllib pour Ollama, `difflib` au lieu de `rapidfuzz`, JSON au lieu de YAML
+  (`config/models.json`), pypdfium2 au lieu de PyMuPDF.
+- **V-D2 Matériel : modèles 7B–8B** (Qwen3-VL 8B, Qwen2.5-VL 7B, MiniCPM-V 8B) ; Gemma 3 12B reste désactivé.
+- **V-D3 Intégration : oui.** Une fois le banc fait, nouveau moteur **`AI_ENGINE=ollama`** dans la boucle : `interpret.analyze`
+  appelle s01 → s02 (modèle retenu, `OLLAMA_MODEL`) → s03 et écrit le même `plan.json` ; `apply.py`, la copie
+  d'affichage et l'envoi ne changent pas. Ollama absent ou lent → état `ERREUR` + bouton, comme Claude (jamais de plantage).
+  Les pages ajoutées (renvois) restent lues par Claude si disponible, sinon « À vérifier ».
+- **V-D4 Langue des opérations :** noms anglais (`delete`…) dans le contrat VLM, prompt en français.
+- **V-D5 Dépôt :** branche `vlm-local` du même dépôt ; fusion dans `main` une fois un modèle retenu.
 
 ## 5. Jalons
 
 - **V0** — contrats + configuration + squelette (fait) ; tests des contrats.
-- **V1** — `s01_extract` sur un vrai retour (`data/versions/…/retour-*`) ; vérifier les tranches à l'œil.
+- **V1** — `s01_extract` (fait, 4 tests : export LibreOffice + traits simulés). Reste à le passer sur un **vrai retour** :
+  `.venv\Scripts\python -m app.vlm extract --run work\essai1 --version-dir data\versions\<code>\v<n>`
+  (prend le dernier `retour-*\returned.pdf`, ou `--pdf`) puis regarder `work\essai1\slices\*.png`.
 - **V2** — `s02_infer` + `app/llm/ollama.py` (tests avec Ollama simulé, comme `test_claude_code.py`).
 - **V3** — `s03_postprocess` + `s04_apply_docx` (réutilise `apply.py`).
 - **V4** — `gold_standard.json` sur 2–3 pages + `s04_benchmark` ; premier rapport comparatif.
-- **V5** — choix du modèle et du prompt ; décision V-D3.
+- **V5** — choix du modèle et du prompt.
+- **V6** — moteur `AI_ENGINE=ollama` dans la boucle (V-D3), réglages dans `.env`, tests avec Ollama simulé.

@@ -38,14 +38,34 @@ class Slice(BaseModel):
     image: str                    # relative path: slices/p3-P12.png
 
 
+class OrphanMark(BaseModel):
+    """Ink that touches no paragraph of the text (header, footer, empty page area): never sent to the VLM, checked by hand."""
+    page: int
+    mark: SliceMark
+    image: str                    # slices/p3-M4.png
+
+
+class InsertPage(BaseModel):
+    """Page added on the tablet (numbered long insertions): not read by the VLM at first, becomes « À vérifier »."""
+    returned_index: int           # 0-based page of the returned PDF
+    after_page: int | None        # 0-based page sent just before it
+    image: str                    # slices/ajout-4.png
+
+
 class Manifest(BaseModel):
     document: str                 # .docx name
     source_pdf: str               # annotated PDF
     version_dir: str = ""         # data/versions/<code>/v<n> when extracted from a real round
+    code: str = ""
+    version: int = 0
     dpi: int = 200
     margin_pt: float = 28
     created: str                  # ISO 8601 UTC
+    pages: int = 0                # pages of the returned PDF
+    marks: int = 0                # ink marks found on the pages sent
     slices: list[Slice] = Field(default_factory=list)
+    orphans: list[OrphanMark] = Field(default_factory=list)
+    insert_pages: list[InsertPage] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------------------------------- s02 → raw

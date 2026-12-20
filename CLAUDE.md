@@ -4,7 +4,7 @@
 > locaux 7B–8B (Ollama)** et un **banc d'essai** comparatif. Plan, contrats et jalons V0–V5 : `docs/pipeline_vlm.md`.
 > Code : `app/vlm/` (s01_extract → s04), `config/models.json`, `config/lexicon.json`, `prompts/system_vlm.txt`.
 > Le banc travaille sur des **copies** (`work/`, `output/`, non versionnés) ; le Word de référence n'est jamais touché.
-> Décisions ouvertes V-D1…V-D5 (§4 du plan) à trancher avec l'utilisateur avant d'écrire chaque étape.
+> Décisions (§4 du plan) : **aucune nouvelle dépendance**, modèles **7B–8B**, **intégration** future en moteur `AI_ENGINE=ollama`.
 
 Application locale Windows 11 : un Word déposé dans `DOCS_DIR` part en PDF sur la reMarkable Paper Pro ; l'utilisateur annote
 au stylet (rouge = corrections, bleu = commentaires) et renvoie par courriel ; Power Automate dépose le PDF dans `INBOX_DIR` ;
@@ -83,4 +83,5 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - [ ] J0 sur le PC : export Word, envoi à la tablette, **format réel de l'export annoté** (couche texte, couleurs, taille), flux
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.
 - [x] 2026-12-20 — branche `vlm-local` : plan `docs/pipeline_vlm.md`, contrats pydantic, configuration, prompt, squelette `app/vlm/` (V0, 6 tests).
-- [ ] V1 `s01_extract` sur un vrai retour ; V2 client Ollama + `s02_infer` ; V3 post-traitement + Word ; V4 gold + banc ; V5 choix.
+- [x] 2026-12-20 — V1 `s01_extract` : une tranche par paragraphe annoté (cadre vert, marges), marques orphelines, pages ajoutées ; `python -m app.vlm extract` (4 tests).
+- [ ] V1 sur un vrai retour (PC) ; V2 client Ollama + `s02_infer` ; V3 post-traitement + Word ; V4 gold + banc ; V5 choix ; V6 `AI_ENGINE=ollama`.
