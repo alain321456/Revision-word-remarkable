@@ -6,7 +6,7 @@ import json
 import logging
 from pathlib import Path
 
-from .contracts import ModelsConfig
+from .contracts import ModelsConfig, ModelSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,6 +35,37 @@ def _extract(args) -> int:
     return 0
 
 
+def _infer(args, cfg: ModelsConfig, client=None) -> int:
+    from ..llm.claude import LLMError
+    from ..llm.ollama import OllamaClient
+    from . import s02_infer as s02
+    if not (args.run / "manifest.json").exists():
+        print(f"infer : pas de manifeste dans {args.run} (lancer d'abord « extract »).")
+        return 2
+    system = args.prompt.read_text(encoding="utf-8")
+    client = client or OllamaClient(cfg.ollama_url, cfg.timeout_s, cfg.keep_alive)
+    try:
+        installed = set(client.models())
+    except LLMError as e:
+        print(f"infer : {e}")
+        return 2
+    wanted = args.model or [m.name for m in cfg.models if m.enabled]
+    specs = {m.name: m for m in cfg.models}
+    ran = 0
+    for name in wanted:
+        spec = specs.get(name) or ModelSpec(name=name)  # a model named on the command line only
+        if name not in installed and f"{name}:latest" not in installed:
+            print(f"{name} : absent d'Ollama, ignoré (« ollama pull {name} »).")
+            continue
+        print(f"{name} : lecture des tranches…")
+        pred = s02.infer(args.run, spec, cfg, system, client,
+                         progress=lambda k, n, rs: print(f"  {k}/{n} {rs.slice_id} {rs.latency_s:.1f} s"
+                                                         f"{' — ' + rs.error if rs.error else ''}"))
+        print("  " + s02.summary(pred))
+        ran += 0 if pred.error else 1
+    return 0 if ran else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.vlm", description="Banc d'essai des modèles vision locaux")
     ap.add_argument("stage", choices=["extract", "infer", "post", "bench", "apply"])
@@ -45,14 +76,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dpi", type=int, default=200, help="extract : résolution des tranches")
     ap.add_argument("--margin", type=float, default=28, help="extract : marges autour du paragraphe (points)")
     ap.add_argument("--model", action="append", help="infer / post / apply : modèle(s) ; défaut = tous ceux activés")
+    ap.add_argument("--prompt", type=Path, default=ROOT / "prompts" / "system_vlm.txt", help="infer : prompt système")
     ap.add_argument("--gold", type=Path, help="bench : gold_standard.json")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s : %(message)s")
     if args.stage == "extract":
         return _extract(args)
     cfg = load_models()
+    if args.stage == "infer":
+        return _infer(args, cfg)
     models = args.model or [m.name for m in cfg.models if m.enabled]
-    print(f"Étape « {args.stage} » non écrite (jalons V2–V4) ; modèles : {', '.join(models)}. Voir docs/pipeline_vlm.md.")
+    print(f"Étape « {args.stage} » non écrite (jalons V3–V4) ; modèles : {', '.join(models)}. Voir docs/pipeline_vlm.md.")
     return 2
 
 

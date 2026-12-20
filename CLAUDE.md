@@ -56,7 +56,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - `app/loop.py` **la boucle** (inscription, envoi d'une version, retour, analyse, application, fin) · `app/worker.py` fil unique
 - `app/docx_ops/` `textmodel.py` vue acceptée + découpage des runs · `tracked.py` w:ins/w:del, commentaires, recherche · `display.py` copie d'affichage
 - `app/pdf_ops/` `export.py` Word/LibreOffice · `stamp.py` code en pied de page · `pagemap.py` lignes ↔ paragraphes
-- `app/ink.py` détection de l'encre · `app/interpret.py` retour → `plan.json` · `app/apply.py` plan → Word · `app/llm/` Claude (`claude_code.py` forfait, `claude.py` API)
+- `app/ink.py` détection de l'encre · `app/interpret.py` retour → `plan.json` · `app/apply.py` plan → Word · `app/llm/` Claude (`claude_code.py` forfait, `claude.py` API) + `ollama.py` (modèles locaux)
 - `app/vlm/` banc d'essai VLM local (contrats `contracts.py`, étapes s01–s04, `python -m app.vlm`)
 - `app/codes.py` codes REV · `app/remarkable.py` nuage reMarkable · `app/backups.py`
 
@@ -84,4 +84,5 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.
 - [x] 2026-12-20 — branche `vlm-local` : plan `docs/pipeline_vlm.md`, contrats pydantic, configuration, prompt, squelette `app/vlm/` (V0, 6 tests).
 - [x] 2026-12-20 — V1 `s01_extract` : une tranche par paragraphe annoté (cadre vert, marges), marques orphelines, pages ajoutées ; `python -m app.vlm extract` (4 tests).
-- [ ] V1 sur un vrai retour (PC) ; V2 client Ollama + `s02_infer` ; V3 post-traitement + Word ; V4 gold + banc ; V5 choix ; V6 `AI_ENGINE=ollama`.
+- [x] 2026-12-20 — V2 `app/llm/ollama.py` (urllib, sans proxy) + `s02_infer` : demande par tranche, lecture tolérante, 1 nouvel essai, mesures (temps, jetons, mémoire) ; `python -m app.vlm infer` (11 tests).
+- [ ] V1–V2 sur un vrai retour (PC, Ollama installé) ; V3 post-traitement + Word ; V4 gold + banc ; V5 choix ; V6 `AI_ENGINE=ollama`.

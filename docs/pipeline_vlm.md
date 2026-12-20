@@ -4,7 +4,7 @@ Branche `vlm-local` du projet `Revision-word-remarkable` : essayer une lecture d
 (Ollama) au lieu de Claude, et les **comparer** sur un banc d'essai. L'idée : un pipeline découplé par **contrats JSON** ;
 Python fait toute la géométrie et l'écriture Word, l'IA locale ne reçoit que de petites tâches visuelles (un paragraphe à la fois).
 
-État : **V1 faite** (découpage `s01_extract`). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
+État : **V1 et V2 faites** (découpage `s01_extract`, lecture par Ollama `s02_infer`). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
 
 ```
 [documents/X.docx] + [retour annoté .pdf]   (ou une version déjà traitée : data/versions/<code>/v<n>/)
@@ -72,13 +72,19 @@ départ : ils passent par `flag_arrow` → « À vérifier ». À rouvrir si le 
 4. Écrit `manifest.json` + `slices/*.png`. Aucun appel IA.
 
 ### s02_infer
-- Client Ollama en **HTTP direct** (`app/llm/ollama.py`, urllib, comme `llm/claude.py`) : `POST /api/chat`, image en
-  base64, `format` = schéma JSON de `VlmAnswer` (ou `"json"`), `options = {temperature: 0, num_ctx}` ; `keep_alive` pour
-  ne pas recharger le modèle entre tranches. Aucune dépendance `ollama` à ajouter.
-- Message utilisateur = texte imprimé du ¶ + liste des marques (couleur, position) + consigne ; système = `prompts/system_vlm.txt`.
-- Mesures : `total_duration`, `load_duration`, `eval_count` renvoyés par Ollama + chronomètre local.
-- Réponse illisible : 1 nouvel essai, puis erreur enregistrée (la tranche compte comme échec dans le banc).
-- Modèles : `config/models.json` (Qwen3-VL 8B, Qwen2.5-VL 7B, MiniCPM-V 8B ; Gemma 3 12B en option).
+- Client Ollama en **HTTP direct** (`app/llm/ollama.py`, urllib, proxys du système ignorés : Ollama est local) :
+  `POST /api/chat` sans flux, tranche en base64 (côté long ramené à `image_max_side` = 1344 px), `format` = schéma JSON
+  de `VlmAnswer`, `options` = `defaults` + options du modèle (température 0, `num_ctx`, `seed`), `keep_alive` pour ne pas
+  recharger le modèle entre tranches. `GET /api/tags` (modèles installés), `GET /api/ps` (mémoire : totale / carte graphique).
+- Demande (`build_request`) = texte imprimé du ¶ entre « » + chaque marque en mots (couleur et sens, « sur le texte »,
+  « dans la marge de gauche »…, « s'étend jusqu'à un autre paragraphe ») ; système = `prompts/system_vlm.txt`.
+- Lecture tolérante (`parse_answer`) : bloc ```json, liste seule, autre clé que `ops`, opération seule ; chaque opération
+  validée à part, les invalides vont dans `rejected` (→ « À vérifier » en s03). JSON illisible : 1 nouvel essai, puis erreur.
+- Mesures par tranche : durée réelle, chargement, jetons lus / écrits, nombre d'essais ; par modèle : mémoire.
+- Ollama injoignable ou modèle absent : le modèle s'arrête proprement (`error`), les autres continuent ; un modèle non
+  installé est ignoré avec « ollama pull … ». Le fichier `raw_<modele>.json` est réécrit après chaque tranche.
+- Commande : `python -m app.vlm infer --run work\essai1 [--model qwen2.5vl:7b] [--prompt autre.txt]`.
+- Modèles : `config/models.json` (Qwen3-VL 8B, Qwen2.5-VL 7B, MiniCPM-V 8B ; Gemma 3 12B désactivé).
 
 ### s03_postprocess
 1. Lexique (`config/lexicon.json`) appliqué au texte manuscrit (`text`) : remplacements exacts puis proches.
@@ -117,7 +123,9 @@ auteur `reMarkable-AI (<modele>)`. Le Word de référence n'est jamais touché p
 - **V1** — `s01_extract` (fait, 4 tests : export LibreOffice + traits simulés). Reste à le passer sur un **vrai retour** :
   `.venv\Scripts\python -m app.vlm extract --run work\essai1 --version-dir data\versions\<code>\v<n>`
   (prend le dernier `retour-*\returned.pdf`, ou `--pdf`) puis regarder `work\essai1\slices\*.png`.
-- **V2** — `s02_infer` + `app/llm/ollama.py` (tests avec Ollama simulé, comme `test_claude_code.py`).
+- **V2** — `s02_infer` + `app/llm/ollama.py` (fait, 11 tests : Ollama simulé + vrai serveur HTTP local). Sur le PC :
+  installer Ollama, `ollama pull qwen3-vl:8b`, `ollama pull qwen2.5vl:7b`, `ollama pull minicpm-v:8b`, puis
+  `.venv\Scripts\python -m app.vlm infer --run work\essai1` après `extract`.
 - **V3** — `s03_postprocess` + `s04_apply_docx` (réutilise `apply.py`).
 - **V4** — `gold_standard.json` sur 2–3 pages + `s04_benchmark` ; premier rapport comparatif.
 - **V5** — choix du modèle et du prompt.

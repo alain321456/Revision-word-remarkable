@@ -93,6 +93,7 @@ class RawSlice(BaseModel):
     prompt_tokens: int = 0        # Ollama prompt_eval_count
     output_tokens: int = 0        # Ollama eval_count
     attempts: int = 1
+    rejected: list[dict] = Field(default_factory=list)  # ops that did not fit VlmOp: {"op": raw, "reason": …}
 
 
 class RawPrediction(BaseModel):
@@ -100,6 +101,10 @@ class RawPrediction(BaseModel):
     prompt_sha256: str            # system prompt fingerprint (compare prompts, not only models)
     options: dict = Field(default_factory=dict)
     started: str
+    finished: str = ""
+    size_bytes: int = 0           # model in memory (Ollama /api/ps), after the first slice
+    vram_bytes: int = 0           # part of it on the graphics card (0 = runs on the processor)
+    error: str = ""               # the whole run stopped (Ollama unreachable, model missing…)
     slices: list[RawSlice] = Field(default_factory=list)
 
 
@@ -141,6 +146,7 @@ class ModelsConfig(BaseModel):
     ollama_url: str = "http://127.0.0.1:11434"
     keep_alive: str = "10m"
     timeout_s: float = 300
+    image_max_side: int = 1344    # long side of the slice sent to the model (pixels)
     min_confidence: float = 0.6
     fuzzy_min: float = 0.85
     defaults: dict = Field(default_factory=lambda: {"temperature": 0.0, "num_ctx": 4096})
