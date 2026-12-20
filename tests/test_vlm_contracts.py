@@ -40,6 +40,6 @@ def test_cer_and_file_names():
     assert model_file_name("qwen2.5vl:7b") == "qwen2.5vl_7b"
 
 
-def test_cli_reports_not_written(capsys):
-    assert main(["bench", "--run", "work/x"]) == 2
-    assert "non écrite" in capsys.readouterr().out
+def test_cli_bench_without_gold(tmp_path, capsys):
+    assert main(["bench", "--run", str(tmp_path)]) == 2
+    assert "« gold » crée le modèle" in capsys.readouterr().out

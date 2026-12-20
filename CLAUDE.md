@@ -86,4 +86,5 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - [x] 2026-12-20 — V1 `s01_extract` : une tranche par paragraphe annoté (cadre vert, marges), marques orphelines, pages ajoutées ; `python -m app.vlm extract` (4 tests).
 - [x] 2026-12-20 — V2 `app/llm/ollama.py` (urllib, sans proxy) + `s02_infer` : demande par tranche, lecture tolérante, 1 nouvel essai, mesures (temps, jetons, mémoire) ; `python -m app.vlm infer` (11 tests).
 - [x] 2026-12-20 — V3 `s03_postprocess` (lexique, ancres exactes/sous l'encre/floues, cohérence couleur, conflits, oublis → « À vérifier ») + `s04_apply_docx` (copie du Word par `apply.apply_plan`) ; `post`, `apply` (7 tests, chaîne complète).
-- [ ] V1–V3 sur un vrai retour (PC, Ollama installé) ; V4 gold + banc ; V5 choix ; V6 `AI_ENGINE=ollama`.
+- [x] 2026-12-20 — V4 `gold` (gold_standard.json pré-rempli depuis un modèle, jamais écrasé) + `bench` (F1, ratures, CER, signalements, JSON, ancrage, vitesse, mémoire ; rapport .md + .csv, écarts) (4 tests).
+- [ ] V1–V4 sur un vrai retour (PC, Ollama, gold de 2–3 pages) ; V5 choix ; V6 `AI_ENGINE=ollama`.

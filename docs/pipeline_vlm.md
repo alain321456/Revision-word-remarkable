@@ -4,7 +4,7 @@ Branche `vlm-local` du projet `Revision-word-remarkable` : essayer une lecture d
 (Ollama) au lieu de Claude, et les **comparer** sur un banc d'essai. L'idée : un pipeline découplé par **contrats JSON** ;
 Python fait toute la géométrie et l'écriture Word, l'IA locale ne reçoit que de petites tâches visuelles (un paragraphe à la fois).
 
-État : **V1 à V3 faites** (découpage, lecture par Ollama, nettoyage, Word de test) ; reste le banc (V4). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
+État : **V1 à V4 faites** (découpage, lecture par Ollama, nettoyage, Word de test, banc d'essai). Reste : essais réels, V5, V6. Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
 
 ```
 [documents/X.docx] + [retour annoté .pdf]   (ou une version déjà traitée : data/versions/<code>/v<n>/)
@@ -103,13 +103,26 @@ départ : ils passent par `flag_arrow` → « À vérifier ». À rouvrir si le 
    `a_verifier` ; ordre = fin du document d'abord, pour qu'une opération ne décale jamais le texte des suivantes).
 Commande : `python -m app.vlm post --run work\essai1 [--lexicon autre.json]`.
 
-### s04_benchmark
-Par modèle, sur les tranches présentes dans `gold_standard.json` :
-- suppressions : rappel / précision (appariement par recouvrement du texte visé) ;
-- transcription : CER (distance de Levenshtein / longueur) sur `text` des remplacements, insertions, commentaires ;
-- JSON valide (% de tranches) et ancrage (% d'opérations applicables sans « À vérifier ») ;
-- secondes par tranche (moyenne, médiane) et durée de chargement.
-Sortie : `benchmark_report.md` + `.csv`.
+### s04_benchmark (banc d'essai)
+**1. Gold standard** (2–3 pages annotées, une fois) :
+`python -m app.vlm gold --run work\essai1 --from-model qwen3-vl:8b` crée `work\essai1\gold_standard.json` avec une
+entrée par tranche (image, texte, marques en aide), pré-remplie avec la réponse nettoyée d'un modèle : on **corrige**
+au lieu de tout taper (sans `--from-model` : `ops` vides). Pour chaque tranche, en regardant `slices\<id>.png` :
+- garder / corriger / supprimer / ajouter les opérations (`delete`, `replace`, `insert_after`, `insert_before`, `comment`,
+  `flag_arrow`, `uncertain`), avec `target` / `anchor` copiés **du texte du paragraphe** et `text` = ce qui est écrit ;
+- `"ops": []` = encre qui ne demande rien ; retirer une tranche du fichier = ne pas la noter.
+Jamais écrasé ensuite (`--force` pour recommencer).
+
+**2. Notes** : `python -m app.vlm bench --run work\essai1` → `benchmark_report.md` + `.csv` (Excel, `;`), meilleur F1 en tête.
+Ce qui est noté = ce qui serait écrit dans le Word (opérations « ok » après s03) ; les « À vérifier » sont comptés à part.
+Appariement : même tranche, même sorte, même endroit (recouvrement ≥ 50 % ; insertion à 3 caractères près), un pour un.
+- **F1 / précision / rappel** : opération correcte = bon endroit + bon texte (CER ≤ 10 %) — le score principal ;
+- **ratures** : rappel / précision des mots barrés (suppression ou remplacement confondus) ;
+- **CER manuscrit** : moyenne sur les remplacements, insertions, commentaires appariés ;
+- **flèches/doutes signalés** : `flag_arrow` / `uncertain` du gold dont la tranche a reçu un « À vérifier » ;
+- **JSON valide**, **ancrage** (opérations du modèle retrouvées dans le paragraphe), **s/tranche** (moyenne, médiane),
+  **Go sur la carte graphique** ;
+- **écarts** par modèle : attendu / lu, manqué, **en trop (écrit dans le Word)**.
 
 ### s04_apply_docx
 `plan_<modele>.json` → `apply.apply_plan` sur une **copie** : `output\<document>_revise_<modele>.docx` + `.json`
@@ -140,6 +153,7 @@ d'affichage de la version).
   installer Ollama, `ollama pull qwen3-vl:8b`, `ollama pull qwen2.5vl:7b`, `ollama pull minicpm-v:8b`, puis
   `.venv\Scripts\python -m app.vlm infer --run work\essai1` après `extract`.
 - **V3** — `s03_postprocess` + `s04_apply_docx` (fait, 7 tests dont la chaîne complète PDF → Word avec Ollama simulé).
-- **V4** — `gold_standard.json` sur 2–3 pages + `s04_benchmark` ; premier rapport comparatif.
+- **V4** — `gold` (modèle pré-rempli) + `bench` (fait, 4 tests : deux modèles simulés). Sur le PC : saisir le gold
+  de 2–3 pages, lancer `bench` ; premier rapport comparatif.
 - **V5** — choix du modèle et du prompt.
 - **V6** — moteur `AI_ENGINE=ollama` dans la boucle (V-D3), réglages dans `.env`, tests avec Ollama simulé.

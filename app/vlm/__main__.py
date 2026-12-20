@@ -120,9 +120,44 @@ def _apply(args) -> int:
     return 0
 
 
+def _gold(args) -> int:
+    from . import s04_benchmark as s04
+    path = args.gold or args.run / "gold_standard.json"
+    if path.exists() and not args.force:
+        print(f"gold : {path} existe déjà (votre saisie) ; --force pour le remplacer.")
+        return 2
+    if args.from_model and not (args.run / "predictions").exists():
+        print("gold : --from-model demande d'avoir lancé « infer » puis « post ».")
+        return 2
+    gold = s04.gold_template(args.run, args.from_model)
+    path.write_text(gold.model_dump_json(indent=1), encoding="utf-8")
+    print(f"{len(gold.slices)} tranche(s) dans {path}" + (f", pré-remplies depuis {args.from_model}" if args.from_model else "")
+          + ". Corrigez « ops » à la main en regardant chaque image ; retirez les tranches à ne pas noter.")
+    return 0
+
+
+def _bench(args) -> int:
+    from . import s04_benchmark as s04
+    path = args.gold or args.run / "gold_standard.json"
+    if not path.exists():
+        print(f"bench : {path} absent (« gold » crée le modèle à remplir).")
+        return 2
+    try:
+        md, rows = s04.benchmark(args.run, path, args.model)
+    except FileNotFoundError as e:
+        print(f"bench : {e}")
+        return 2
+    if not rows:
+        print("bench : aucune prédiction à noter (lancer « infer » puis « post »).")
+        return 2
+    print(md.read_text(encoding="utf-8").split("\n\nF1 =")[0])
+    print(f"\n→ {md} et {md.with_suffix('.csv')}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.vlm", description="Banc d'essai des modèles vision locaux")
-    ap.add_argument("stage", choices=["extract", "infer", "post", "bench", "apply"])
+    ap.add_argument("stage", choices=["extract", "infer", "post", "apply", "gold", "bench"])
     ap.add_argument("--run", type=Path, required=True, help="dossier de travail (work/<nom>)")
     ap.add_argument("--version-dir", type=Path, help="extract : data/versions/<code>/v<n>")
     ap.add_argument("--pdf", type=Path, help="extract : PDF annoté (défaut : dernier retour-*/returned.pdf)")
@@ -133,7 +168,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prompt", type=Path, default=ROOT / "prompts" / "system_vlm.txt", help="infer : prompt système")
     ap.add_argument("--lexicon", type=Path, default=ROOT / "config" / "lexicon.json", help="post : lexique")
     ap.add_argument("--out", type=Path, default=ROOT / "output", help="apply : dossier des Word produits")
-    ap.add_argument("--gold", type=Path, help="bench : gold_standard.json")
+    ap.add_argument("--gold", type=Path, help="gold / bench : gold_standard.json (défaut : dans --run)")
+    ap.add_argument("--from-model", help="gold : pré-remplir avec la réponse nettoyée de ce modèle (à corriger)")
+    ap.add_argument("--force", action="store_true", help="gold : remplacer un gold_standard.json existant")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s : %(message)s")
     if args.stage == "extract":
@@ -145,8 +182,10 @@ def main(argv: list[str] | None = None) -> int:
         return _post(args, cfg)
     if args.stage == "apply":
         return _apply(args)
-    models = args.model or [m.name for m in cfg.models if m.enabled]
-    print(f"Étape « {args.stage} » non écrite (jalon V4) ; modèles : {', '.join(models)}. Voir docs/pipeline_vlm.md.")
+    if args.stage == "gold":
+        return _gold(args)
+    if args.stage == "bench":
+        return _bench(args)
     return 2
 
 

@@ -129,11 +129,16 @@ class CleanPrediction(BaseModel):
 # ---------------------------------------------------------------------------------------------------- gold standard
 class GoldSlice(BaseModel):
     slice_id: str
-    ops: list[VlmOp] = Field(default_factory=list)
+    ops: list[VlmOp] = Field(default_factory=list)  # what SHOULD be done; [] = nothing (ink to ignore)
+    image: str = ""               # help for the person filling it in (not scored)
+    text: str = ""
+    marks: str = ""
 
 
 class Gold(BaseModel):
+    """Hand-checked answers on 2–3 reference pages. A slice absent from `slices` is not scored."""
     manifest: str                 # manifest the gold refers to
+    prefilled_from: str = ""      # model whose answer was copied as a starting point (to correct by hand)
     slices: list[GoldSlice] = Field(default_factory=list)
 
 
