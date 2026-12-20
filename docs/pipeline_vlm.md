@@ -4,7 +4,7 @@ Branche `vlm-local` du projet `Revision-word-remarkable` : essayer une lecture d
 (Ollama) au lieu de Claude, et les **comparer** sur un banc d'essai. L'idée : un pipeline découplé par **contrats JSON** ;
 Python fait toute la géométrie et l'écriture Word, l'IA locale ne reçoit que de petites tâches visuelles (un paragraphe à la fois).
 
-État : **V1 et V2 faites** (découpage `s01_extract`, lecture par Ollama `s02_infer`). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
+État : **V1 à V3 faites** (découpage, lecture par Ollama, nettoyage, Word de test) ; reste le banc (V4). Rien n'est encore branché à la boucle de l'application (prévu : V-D3).
 
 ```
 [documents/X.docx] + [retour annoté .pdf]   (ou une version déjà traitée : data/versions/<code>/v<n>/)
@@ -87,11 +87,21 @@ départ : ils passent par `flag_arrow` → « À vérifier ». À rouvrir si le 
 - Modèles : `config/models.json` (Qwen3-VL 8B, Qwen2.5-VL 7B, MiniCPM-V 8B ; Gemma 3 12B désactivé).
 
 ### s03_postprocess
-1. Lexique (`config/lexicon.json`) appliqué au texte manuscrit (`text`) : remplacements exacts puis proches.
-2. Ancres : `target` / `anchor` cherchés dans le texte du ¶ (`tracked.locate`, puis tolérance floue `difflib`, seuil
-   `fuzzy_min`) ; le texte retenu est **celui du document**, pas celui du modèle.
-3. Conflits : deux opérations qui se chevauchent dans le même ¶ → les deux en avertissement.
-4. Écrit `clean_<modele>.json` et `plan_<modele>.json` (format `apply.py`).
+1. **Lexique** (`config/lexicon.json`) sur le texte manuscrit : `exact` (mot pour mot), puis mots de 4 lettres et plus
+   proches d'un `terms` (≥ `fuzzy_min`). Chaque changement est noté dans `changes`.
+2. **Ancres** : `target` / `anchor` cherchés dans le texte du ¶ (normalisation de `tracked.find_all`) ; plusieurs
+   occurrences → celle **sous l'encre** (hauteur des lignes, `SliceLine.y0/y1`) ; aucune → groupe de mots le plus
+   proche (`difflib` ≥ `fuzzy_min` = 0,85 : une lettre fausse passe, deux sur onze non), ponctuation non écrite retirée.
+   Le texte retenu est **celui du document**, pas celui du modèle.
+3. **Cohérence** : confiance < `min_confidence` (0,6), texte manuscrit vide, correction sans encre rouge/noire dans le ¶,
+   commentaire sans encre bleue, `flag_arrow`, `uncertain`, opération hors format, réponse illisible → avertissement.
+4. **Conflits** : deux corrections qui se chevauchent dans un ¶ (ou une insertion au milieu d'un passage barré, ou deux
+   insertions au même point) → les deux en avertissement.
+5. **Oublis** : ¶ avec encre mais sans opération, marque longue (`far`) jamais signalée, ¶ non lu, marques orphelines,
+   pages ajoutées → avertissement.
+6. `clean_<modele>.json` + `plan_<modele>.json` (format `apply.py` : avertissement = `sur: false` avec raison, ou
+   `a_verifier` ; ordre = fin du document d'abord, pour qu'une opération ne décale jamais le texte des suivantes).
+Commande : `python -m app.vlm post --run work\essai1 [--lexicon autre.json]`.
 
 ### s04_benchmark
 Par modèle, sur les tranches présentes dans `gold_standard.json` :
@@ -102,8 +112,11 @@ Par modèle, sur les tranches présentes dans `gold_standard.json` :
 Sortie : `benchmark_report.md` + `.csv`.
 
 ### s04_apply_docx
-`plan_<modele>.json` → `apply.apply_plan` sur une **copie** du Word (`output/<document>_revise_<modele>.docx`) ;
-auteur `reMarkable-AI (<modele>)`. Le Word de référence n'est jamais touché par le banc d'essai.
+`plan_<modele>.json` → `apply.apply_plan` sur une **copie** : `output\<document>_revise_<modele>.docx` + `.json`
+(compteurs, détail). Auteur des modifications `reMarkable-AI (<modele>)`, commentaires bleus `Commentaire (reMarkable)`,
+« ⚠ À vérifier » `Agent révision` (raison, lecture, image de la tranche). Le Word source n'est jamais écrit.
+Commande : `python -m app.vlm apply --run work\essai1 --docx documents\X.docx` (sans `--docx` : essai sur la copie
+d'affichage de la version).
 
 ## 4. Décisions (2026-12-20, avec l'utilisateur)
 
@@ -126,7 +139,7 @@ auteur `reMarkable-AI (<modele>)`. Le Word de référence n'est jamais touché p
 - **V2** — `s02_infer` + `app/llm/ollama.py` (fait, 11 tests : Ollama simulé + vrai serveur HTTP local). Sur le PC :
   installer Ollama, `ollama pull qwen3-vl:8b`, `ollama pull qwen2.5vl:7b`, `ollama pull minicpm-v:8b`, puis
   `.venv\Scripts\python -m app.vlm infer --run work\essai1` après `extract`.
-- **V3** — `s03_postprocess` + `s04_apply_docx` (réutilise `apply.py`).
+- **V3** — `s03_postprocess` + `s04_apply_docx` (fait, 7 tests dont la chaîne complète PDF → Word avec Ollama simulé).
 - **V4** — `gold_standard.json` sur 2–3 pages + `s04_benchmark` ; premier rapport comparatif.
 - **V5** — choix du modèle et du prompt.
 - **V6** — moteur `AI_ENGINE=ollama` dans la boucle (V-D3), réglages dans `.env`, tests avec Ollama simulé.

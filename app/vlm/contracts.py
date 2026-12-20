@@ -17,6 +17,8 @@ class SliceLine(BaseModel):
     id: str                       # line id of the page map (L12)
     start: int                    # character span of the line inside the paragraph
     end: int
+    y0: float = 0.0               # vertical extent on the page (points): which occurrence lies under the ink
+    y1: float = 0.0
 
 
 class SliceMark(BaseModel):
@@ -115,6 +117,7 @@ class CleanOp(VlmOp):
     status: Status = "ok"
     reason: str = ""              # why it became a warning (French, shown in the « À vérifier » comment)
     span: tuple[int, int] | None = None  # resolved character span in the paragraph (document text, not the model's)
+    changes: list[str] = Field(default_factory=list)  # what s03 changed: lexicon « a → b », target taken from the document
 
 
 class CleanPrediction(BaseModel):

@@ -66,6 +66,60 @@ def _infer(args, cfg: ModelsConfig, client=None) -> int:
     return 0 if ran else 2
 
 
+def _models_with(run: Path, kind: str, wanted: list[str] | None) -> list[str]:
+    """Models that have predictions/<kind>_<model>.json (the model name is read from the file)."""
+    out = []
+    for f in sorted((run / "predictions").glob(f"{kind}_*.json")):
+        name = json.loads(f.read_text(encoding="utf-8")).get("model", "")
+        if name and (not wanted or name in wanted):
+            out.append(name)
+    return out
+
+
+def _post(args, cfg: ModelsConfig) -> int:
+    from . import s03_postprocess as s03
+    from .contracts import Manifest, RawPrediction
+    from .s02_infer import raw_path
+    man = Manifest.model_validate_json((args.run / "manifest.json").read_text(encoding="utf-8"))
+    lexicon = json.loads(args.lexicon.read_text(encoding="utf-8"))
+    names = _models_with(args.run, "raw", args.model)
+    if not names:
+        print(f"post : aucune prédiction dans {args.run / 'predictions'} (lancer d'abord « infer »).")
+        return 2
+    for name in names:
+        raw = RawPrediction.model_validate_json(raw_path(args.run, name).read_text(encoding="utf-8"))
+        clean = s03.postprocess(man, raw, lexicon, cfg)
+        s03.write(args.run, clean, s03.to_plan(man, clean))
+        print(s03.summary(clean))
+        for o in clean.ops:
+            if o.status != "ok":
+                print(f"  ⚠ {o.slice_id} {o.op} : {o.reason}")
+    return 0
+
+
+def _apply(args) -> int:
+    from . import s04_apply_docx as s04
+    from .contracts import Manifest
+    from .s03_postprocess import plan_path
+    man = Manifest.model_validate_json((args.run / "manifest.json").read_text(encoding="utf-8"))
+    source = args.docx or (Path(man.version_dir) / "display.docx" if man.version_dir else None)
+    if source is None or not source.exists():
+        print("apply : --docx <Word source> est obligatoire (le Word n'est jamais modifié : une copie est écrite).")
+        return 2
+    if not args.docx:
+        print(f"apply : pas de --docx, essai sur la copie d'affichage {source}.")
+    names = _models_with(args.run, "plan", args.model)
+    if not names:
+        print("apply : aucun plan (lancer d'abord « post »).")
+        return 2
+    paras = s04.sent_paragraphs(man.version_dir, source)
+    for name in names:
+        plan = json.loads(plan_path(args.run, name).read_text(encoding="utf-8"))
+        out, res = s04.apply(source, paras, plan, name, args.out)
+        print(f"{name} : {res.applied} modification(s), {res.comments} commentaire(s), {res.verify} à vérifier → {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.vlm", description="Banc d'essai des modèles vision locaux")
     ap.add_argument("stage", choices=["extract", "infer", "post", "bench", "apply"])
@@ -77,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--margin", type=float, default=28, help="extract : marges autour du paragraphe (points)")
     ap.add_argument("--model", action="append", help="infer / post / apply : modèle(s) ; défaut = tous ceux activés")
     ap.add_argument("--prompt", type=Path, default=ROOT / "prompts" / "system_vlm.txt", help="infer : prompt système")
+    ap.add_argument("--lexicon", type=Path, default=ROOT / "config" / "lexicon.json", help="post : lexique")
+    ap.add_argument("--out", type=Path, default=ROOT / "output", help="apply : dossier des Word produits")
     ap.add_argument("--gold", type=Path, help="bench : gold_standard.json")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s : %(message)s")
@@ -85,8 +141,12 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_models()
     if args.stage == "infer":
         return _infer(args, cfg)
+    if args.stage == "post":
+        return _post(args, cfg)
+    if args.stage == "apply":
+        return _apply(args)
     models = args.model or [m.name for m in cfg.models if m.enabled]
-    print(f"Étape « {args.stage} » non écrite (jalons V3–V4) ; modèles : {', '.join(models)}. Voir docs/pipeline_vlm.md.")
+    print(f"Étape « {args.stage} » non écrite (jalon V4) ; modèles : {', '.join(models)}. Voir docs/pipeline_vlm.md.")
     return 2
 
 

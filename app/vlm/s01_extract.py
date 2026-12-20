@@ -140,7 +140,7 @@ def extract(version_dir: Path, returned_pdf: Path, docx_name: str, run_dir: Path
             render_slice(page_img, dpi, box, target).save(run_dir / name)
             man.slices.append(Slice(
                 id=sid, page=j, para=para, text=paras[para],
-                lines=[SliceLine(id=ln.id, start=ln.start or 0, end=ln.end or 0) for ln in plines],
+                lines=[SliceLine(id=ln.id, start=ln.start or 0, end=ln.end or 0, y0=ln.y0, y1=ln.y1) for ln in plines],
                 box=box, target_box=target, marks=by_para[para], image=name))
     (run_dir / "manifest.json").write_text(man.model_dump_json(indent=1), encoding="utf-8")
     log.info("s01 : %d tranches, %d marques hors texte, %d pages ajoutées", len(man.slices), len(man.orphans),

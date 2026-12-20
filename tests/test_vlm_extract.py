@@ -96,3 +96,43 @@ def test_attach_overlap_margin_far_and_orphan():
 
 def test_parse_version_dir():
     assert s01.parse_version_dir(Path("data/versions/a3f2/v12")) == ("a3f2", 12)
+
+
+@needs_soffice
+def test_whole_chain_pdf_to_word(tmp_path: Path, monkeypatch):
+    """extract → infer (Ollama simulated) → post → apply: the red stroke becomes a tracked deletion, the blue note a
+    comment, the footer mark and the added page « À vérifier »; the source Word is untouched."""
+    import zipfile
+
+    vdir, paras = _version(tmp_path)
+    sent = vdir / "sent.pdf"
+    x0, y0, x1, y1 = word_box(sent, 0, "Paragraphe", 1)
+    bx0, by0, bx1, by1 = word_box(sent, 0, "Paragraphe", 3)
+    draw(sent, tmp_path / "back.pdf", {0: [("rouge", [(x0, (y0 + y1) / 2), (x1, (y0 + y1) / 2)]),
+                                           ("bleu", [(12, by0 + 2), (40, by0 + 2), (40, by1)]),
+                                           ("noir", [(200, 770), (260, 772)])]},
+         insert_after={0: [("noir", [(80, 100), (300, 100)])]})
+    answers = {"Paragraphe 1.": '{"ops": [{"op": "delete", "target": "Paragraphe", "confidence": 0.9}]}',
+               "Paragraphe 3.": '{"ops": [{"op": "comment", "target": "Paragraphe 3", "text": "Exemple ?"}]}'}
+
+    def fake(method, url, body, timeout):
+        if url.endswith("/api/tags"):
+            return {"models": [{"name": "qwen2.5vl:7b"}]}
+        if url.endswith("/api/ps"):
+            return {"models": []}
+        user = json.loads(body)["messages"][1]["content"]
+        return {"message": {"content": next(v for k, v in answers.items() if f"«{k}" in user)}}
+    monkeypatch.setattr("app.llm.ollama._http", fake)
+    run, out = tmp_path / "run", tmp_path / "out"
+    src = make_docx(tmp_path / "d.docx", PARAS)
+    before = src.read_bytes()
+    assert main(["extract", "--run", str(run), "--version-dir", str(vdir), "--pdf", str(tmp_path / "back.pdf")]) == 0
+    assert main(["infer", "--run", str(run), "--model", "qwen2.5vl:7b"]) == 0
+    assert main(["post", "--run", str(run)]) == 0
+    assert main(["apply", "--run", str(run), "--docx", str(src), "--out", str(out)]) == 0
+    res = json.loads((out / "d_revise_qwen2.5vl_7b.json").read_text(encoding="utf-8"))
+    assert (res["applied"], res["comments"], res["verify"]) == (1, 1, 2)
+    with zipfile.ZipFile(out / "d_revise_qwen2.5vl_7b.docx") as z:
+        doc, comments = z.read("word/document.xml").decode(), z.read("word/comments.xml").decode()
+    assert "<w:del " in doc and "Exemple ?" in comments and "hors du texte" in comments and "page ajoutée" in comments
+    assert src.read_bytes() == before
