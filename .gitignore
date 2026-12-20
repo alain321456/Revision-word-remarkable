@@ -9,3 +9,7 @@ __pycache__/
 .pytest_cache/
 *.lnk
 ~$*
+
+# banc d'essai VLM (docs/pipeline_vlm.md)
+work/
+output/

@@ -1,11 +1,14 @@
-# Révision Word ↔ reMarkable
+# Révision Word ↔ reMarkable — variante VLM local
+
+> Branche `vlm-local` : essai de modèles vision **locaux** (Ollama) à la place de Claude, et comparaison :
+> voir `docs/pipeline_vlm.md`. L'application d'origine fonctionne ici à l'identique.
 
 Réviser un document Word au stylet sur la reMarkable Paper Pro : vos annotations reviennent dans le Word, en suivi des
 modifications, et la version suivante repart sur la tablette avec les changements surlignés.
 
 ## Installation (une fois)
 
-0. `git clone https://github.com/alain321456/Revision-word-remarkable C:\ToDo\Revision-word-remarkable` puis `cd C:\ToDo\Revision-word-remarkable`.
+0. `git clone https://github.com/alain321456/Revision-word-remarkable C:\ToDo\Revision-word-remarkable` puis `cd C:\ToDo\Revision-word-remarkable` (branche d'essai : `git checkout vlm-local`).
 1. `powershell -ExecutionPolicy Bypass -File .\installer.ps1` (Python, dépendances, `.env`, raccourcis, tests).
 2. Claude : par défaut, votre **forfait Claude (Pro ou Max) par Claude Code** — installez Claude Code, lancez `claude`
    une fois et faites `/login`. (Autre possibilité : une clé API dans `ANTHROPIC_API_KEY`, crédits prépayés.)

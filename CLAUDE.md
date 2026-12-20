@@ -1,4 +1,10 @@
-# Boucle de révision Word ↔ reMarkable — instructions pour Claude Code
+# Boucle de révision Word ↔ reMarkable — variante VLM local — instructions pour Claude Code
+
+> **Branche `vlm-local`** (2026-12-20) : préparation d'un pipeline de lecture des marques par **modèles vision
+> locaux 7B–8B (Ollama)** et un **banc d'essai** comparatif. Plan, contrats et jalons V0–V5 : `docs/pipeline_vlm.md`.
+> Code : `app/vlm/` (s01_extract → s04), `config/models.json`, `config/lexicon.json`, `prompts/system_vlm.txt`.
+> Le banc travaille sur des **copies** (`work/`, `output/`, non versionnés) ; le Word de référence n'est jamais touché.
+> Décisions ouvertes V-D1…V-D5 (§4 du plan) à trancher avec l'utilisateur avant d'écrire chaque étape.
 
 Application locale Windows 11 : un Word déposé dans `DOCS_DIR` part en PDF sur la reMarkable Paper Pro ; l'utilisateur annote
 au stylet (rouge = corrections, bleu = commentaires) et renvoie par courriel ; Power Automate dépose le PDF dans `INBOX_DIR` ;
@@ -35,7 +41,7 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 - Module reMarkable : `app/remarkable.py` = **copie identique** de `agent-taches/app/remarkable.py` du dépôt `Personal-projects` (API non officielle) ;
   jeton dans `data/remarkable.json`, jamais recopié ni affiché.
 - L'IA ou la tablette absente, lente ou incohérente ne fait jamais planter la boucle : état `ERREUR` / `A_ENVOYER` + bouton.
-- Git : dépôt `Revision-word-remarkable` (**public**), branche `main`. **Ne jamais committer `.env`, `data/`, `documents/`, `retours/`,
+- Git : dépôt `Revision-word-remarkable` (**public**) ; branche `main` = application, branche `vlm-local` = banc d'essai VLM (fusion dans `main` seulement après le choix d'un modèle). **Ne jamais committer `.env`, `data/`, `documents/`, `retours/`,
   `scratch/`.** Ne pas modifier `.env`. Ne jamais saisir de code de jumelage ni de mot de passe.
 - JS : jamais `innerHTML` avec des données (texte du document, réponses de l'IA).
 
@@ -51,6 +57,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - `app/docx_ops/` `textmodel.py` vue acceptée + découpage des runs · `tracked.py` w:ins/w:del, commentaires, recherche · `display.py` copie d'affichage
 - `app/pdf_ops/` `export.py` Word/LibreOffice · `stamp.py` code en pied de page · `pagemap.py` lignes ↔ paragraphes
 - `app/ink.py` détection de l'encre · `app/interpret.py` retour → `plan.json` · `app/apply.py` plan → Word · `app/llm/` Claude (`claude_code.py` forfait, `claude.py` API)
+- `app/vlm/` banc d'essai VLM local (contrats `contracts.py`, étapes s01–s04, `python -m app.vlm`)
 - `app/codes.py` codes REV · `app/remarkable.py` nuage reMarkable · `app/backups.py`
 
 ## Conventions
@@ -63,7 +70,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 ## Commandes
 - Installer : `powershell -ExecutionPolicy Bypass -File .\installer.ps1`
 - Lancer avec console (dépannage) : `.venv\Scripts\python -m app`
-- Tests : `.venv\Scripts\python -m pytest -q` (29 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
+- Tests : `.venv\Scripts\python -m pytest -q` (ceux qui demandent LibreOffice sont sautés s'il est absent ; 2 tests de `test_remarkable.py` échouent déjà dans l'original : modules d'`agent-taches` absents)
 
 ## État d'avancement
 - [x] 2026-12-13 — application complète écrite dans le nuage (Linux) : boucle, moteur Word (suivi des modifications, commentaires,
@@ -75,3 +82,5 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - [x] 2026-12-13 — 1er essai réel : récupération OK (marques trouvées) mais traits décalés → calibration par 4 croix ; `claude -p` non connecté.
 - [ ] J0 sur le PC : export Word, envoi à la tablette, **format réel de l'export annoté** (couche texte, couleurs, taille), flux
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.
+- [x] 2026-12-20 — branche `vlm-local` : plan `docs/pipeline_vlm.md`, contrats pydantic, configuration, prompt, squelette `app/vlm/` (V0, 6 tests).
+- [ ] V1 `s01_extract` sur un vrai retour ; V2 client Ollama + `s02_infer` ; V3 post-traitement + Word ; V4 gold + banc ; V5 choix.

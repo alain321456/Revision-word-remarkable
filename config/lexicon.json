@@ -1,0 +1,9 @@
+{
+  "_doc": "Termes à reconnaître dans l'écriture manuscrite. exact : remplacement mot pour mot (lecture fréquente → bonne forme). terms : formes correctes vers lesquelles une lecture proche est ramenée (seuil fuzzy_min de models.json).",
+  "exact": {
+    "UPE": "UPF",
+    "HEFl": "HEFI",
+    "accompagnes": "accompagnés"
+  },
+  "terms": ["UPF", "HEFI", "emulsifiers", "accompagnés"]
+}

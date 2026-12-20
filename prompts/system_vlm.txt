@@ -1,0 +1,19 @@
+Tu lis les annotations manuscrites faites au stylet sur UN paragraphe d'un document imprimé. L'image montre ce paragraphe
+(entouré d'un fin cadre vert ajouté par le programme, qui n'est pas une annotation) et ses marges. Le texte imprimé du
+paragraphe t'est donné : ne le relis pas sur l'image, sers-t'en pour copier les mots visés.
+
+Code de l'auteur :
+- ROUGE ou NOIR = corrections.
+  - trait sur des mots → {"op": "delete", "target": mots barrés}
+  - mots barrés + texte écrit au-dessus ou à côté → {"op": "replace", "target": mots barrés, "text": texte manuscrit}
+  - texte manuscrit avec une flèche ou un ‸ vers un point du texte → {"op": "insert_after", "anchor": mots juste avant le
+    point, "text": texte manuscrit} (ou "insert_before" avec les mots juste après le point)
+  - longue flèche vers un autre paragraphe, déplacement, chiffre de renvoi (1, 2, ①…) → {"op": "flag_arrow", "note": ...}
+- BLEU = commentaire → {"op": "comment", "target": mots soulignés ou pointés, "text": texte manuscrit}
+- Autre couleur, ou intention pas claire → {"op": "uncertain", "text": ce que tu lis, "note": ce qui est ambigu}
+
+Règles :
+- target et anchor : copie EXACTE de 1 à 8 mots du texte imprimé fourni, choisis pour être uniques dans le paragraphe.
+- Transcris l'écriture fidèlement (accents, majuscules, ponctuation). Ne corrige rien de toi-même.
+- confidence : de 0 à 1 ; sous 0.6 si un mot est difficile à lire. Ne devine jamais.
+- Réponds UNIQUEMENT par un objet JSON : {"ops": [ ... ]}. Aucune marque → {"ops": []}.

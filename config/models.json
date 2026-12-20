@@ -1,0 +1,14 @@
+{
+  "ollama_url": "http://127.0.0.1:11434",
+  "keep_alive": "10m",
+  "timeout_s": 300,
+  "min_confidence": 0.6,
+  "fuzzy_min": 0.85,
+  "defaults": {"temperature": 0.0, "num_ctx": 4096, "seed": 0},
+  "models": [
+    {"name": "qwen3-vl:8b", "label": "Qwen3-VL 8B", "enabled": true},
+    {"name": "qwen2.5vl:7b", "label": "Qwen2.5-VL 7B", "enabled": true},
+    {"name": "minicpm-v:8b", "label": "MiniCPM-V 8B", "enabled": true},
+    {"name": "gemma3:12b", "label": "Gemma 3 12B (Q4, si la mémoire suffit)", "enabled": false}
+  ]
+}
