@@ -3,7 +3,7 @@
 Application locale Windows 11 : un Word déposé dans `DOCS_DIR` part en PDF sur la reMarkable Paper Pro ; l'utilisateur annote
 au stylet (rouge = corrections, bleu = commentaires) et renvoie par courriel ; Power Automate dépose le PDF dans `INBOX_DIR` ;
 l'agent détecte l'encre, Claude lit les marques, le script écrit dans le Word (suivi des modifications + commentaires) et
-renvoie la version suivante, changements surlignés en jaune pâle, jusqu'à une version revenue sans marque.
+renvoie la version suivante, changements surlignés en bleu pâle, jusqu'à une version revenue sans marque.
 
 **Application complète (2026-12-13), installable avec `installer.ps1`. À faire sur le PC : J0 (`docs/jalons.md`).**
 Détails : `docs/architecture.md` (lire la section utile, pas tout le fichier). Flux courriel : `docs/power_automate.md`.
@@ -18,12 +18,21 @@ Projets voisins à imiter (dépôt `Personal-projects`) : `agent-slides/` (lance
 - **Moteur IA** (`AI_ENGINE`) : `claude-code` = forfait Pro de l'utilisateur par `claude -p` (`llm/claude_code.py` : images dans
   un dossier temporaire, outil Read seul, réponse JSON, jamais de clé transmise) ; `api` = clé + crédits (`llm/claude.py`) ;
   `auto` = clé si présente, sinon Claude Code. L'utilisateur préfère son forfait Pro (pas de clé payante).
+- **Lecture des annotations** (choix « Lecture » de la fenêtre, `llm/switch.py`, gardé dans `data/engine.json`) : Claude ·
+  Local (Ollama, `llm/ollama_vision.py`, rien ne sort du PC) · **Script + IA** (`script_read.py` : le code lit rayures, flèches,
+  « // », entourés ; l'IA locale ne lit que l'écriture) · **Calque + Claude** (`layer_read.py` : Claude ne reçoit que le calque
+  des notes, jamais le document, puis donne son avis sur les points douteux). Les deux derniers demandent les traits
+  (`strokes.json`), donc un retour **récupéré de la tablette**. Moteur repris d'`agent-taches/app/revision/` (dépôt
+  `Personal-projects`) : garder les deux copies alignées.
+- « À vérifier » : chaque point propose des **choix tout prêts** (`apply.options_for`) et une **consigne** à l'IA ; « Appliquer »
+  écrit tout en une seule nouvelle version (`loop.apply_corrections`, `corrections.json`). Les contradictions entre marques
+  sont signalées (`apply.mark_conflicts`).
 - **L'IA propose, le code applique** : réponse validée (pydantic, `llm/schemas.py`) ; le texte visé est retrouvé par le code
   (copie exacte, d'abord dans la ligne marquée, sinon occurrence unique du paragraphe). **Aucune correction devinée** :
   tout doute → commentaire « ⚠ À vérifier » (D7). Toute marque non expliquée par Claude → « À vérifier ».
 - **Code de couleurs (§5)** : rouge **ou noir** = supprimer / remplacer (barré + mot) / insérer (flèche) / déplacer / renvoi (chiffre +
   page ajoutée) ; bleu = commentaire Word ; autre = à vérifier. À changer seulement avec `llm/prompts.py` et §5.
-- **PDF renvoyé** : modifications du tour en jaune pâle (`FFF3B0`), « À vérifier » en orange pâle (`FFD9B3`), **aucun
+- **PDF renvoyé** : modifications du tour en bleu pâle (`CFE4FF`, choix de l'utilisateur repris d'agent-taches), « À vérifier » en orange pâle (`FFD9B3`), **aucun
   commentaire** (choix de l'utilisateur). Le texte de la copie d'affichage = vue acceptée du Word (la carte des pages en dépend) :
   jamais de nouveau paragraphe créé par l'agent (sauts de ligne `w:br`).
 - Envoi reMarkable : **racine de « Mon reMarkable » par défaut** (`REMARKABLE_FOLDER` vide, choix de l'utilisateur : la recherche
@@ -52,6 +61,9 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - `app/pdf_ops/` `export.py` Word/LibreOffice · `stamp.py` code en pied de page · `pagemap.py` lignes ↔ paragraphes
 - `app/ink.py` détection de l'encre · `app/interpret.py` retour → `plan.json` · `app/apply.py` plan → Word · `app/llm/` Claude (`claude_code.py` forfait, `claude.py` API)
 - `app/codes.py` codes REV · `app/remarkable.py` nuage reMarkable · `app/backups.py`
+- `app/script_read.py` / `app/layer_read.py` lecture par le code (traits) · `app/llm/switch.py` choix du lecteur ·
+  `app/llm/ollama_vision.py` + `app/llm/models_config.py` (`data/modeles.json`) · `app/lexicon.py` (`data/lexique.txt`)
+- `app/bench.py` (`python -m app.bench <tour>`, banc d'essai des modèles) · `app/compare.py` (`python -m app.compare <tour>`)
 
 ## Conventions
 - Identifiants et commentaires de code en anglais ; **UI, prompts et messages en français**.
@@ -63,7 +75,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 ## Commandes
 - Installer : `powershell -ExecutionPolicy Bypass -File .\installer.ps1`
 - Lancer avec console (dépannage) : `.venv\Scripts\python -m app`
-- Tests : `.venv\Scripts\python -m pytest -q` (29 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
+- Tests : `.venv\Scripts\python -m pytest -q` (113 tests ; ceux qui demandent LibreOffice sont sautés s'il est absent)
 
 ## État d'avancement
 - [x] 2026-12-13 — application complète écrite dans le nuage (Linux) : boucle, moteur Word (suivi des modifications, commentaires,
@@ -73,5 +85,7 @@ pytest. Ne pas ajouter d'autre dépendance sans le demander.
 - [x] 2026-12-13 — moteur « Claude Code » (`AI_ENGINE`) : le forfait Pro remplace la clé API (5 tests, Claude Code simulé).
 - [x] 2026-12-13 — « Récupérer de la tablette » (bouton) : traits lus dans le nuage, PDF reconstruit, même chaîne (3 tests, nuage simulé).
 - [x] 2026-12-13 — 1er essai réel : récupération OK (marques trouvées) mais traits décalés → calibration par 4 croix ; `claude -p` non connecté.
+- [x] 2026-12-23 — branche `moteur-agent-taches` : moteur de révision d'agent-taches repris (Script + IA, Calque + Claude, Local,
+  choix « Lecture », choix tout prêts et consignes, conflits, lexique, archives, banc d'essai), surlignage bleu pâle. 113 tests.
 - [ ] J0 sur le PC : export Word, envoi à la tablette, **format réel de l'export annoté** (couche texte, couleurs, taille), flux
   Power Automate, vraie lecture par Claude ; régler les seuils de `ink.py` sur un vrai retour.

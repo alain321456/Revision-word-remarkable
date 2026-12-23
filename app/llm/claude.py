@@ -18,7 +18,7 @@ from PIL import Image
 from pydantic import BaseModel, ValidationError
 
 from . import prompts
-from .schemas import InsertPage, PageEdits
+from .schemas import InsertPage, PageEdits, validate_lenient
 
 log = logging.getLogger(__name__)
 API_VERSION = "2023-06-01"
@@ -110,17 +110,41 @@ class ClaudeClient:
                 return block.get("input", {})
         raise LLMError("Réponse de Claude sans proposition exploitable")
 
+    def _ask(self, system: str, request: str, images: list[tuple[str, Image.Image]], model: type[BaseModel]):
+        """Same call as ClaudeCodeClient._ask: labelled pictures, a request, an answer validated against `model`."""
+        content: list = []
+        for label, img in images:
+            content += [{"type": "text", "text": label + " :"}, image_block(img, 1200)]
+        content.append({"type": "text", "text": request})
+        data = self._tool_call(system, content, "reponse", "Réponse structurée.", inline_schema(model))
+        try:
+            return validate_lenient(model, data)
+        except ValidationError as e:
+            raise LLMError(f"Réponse de Claude invalide : {e.errors()[0]['msg']}") from e
+
     def read_page(self, page_img: Image.Image, crops: list[tuple[str, str, Image.Image]], lines: list[dict],
                   marks: list[dict], group: list[str], has_insert_pages: bool) -> PageEdits:
         content: list = [{"type": "text", "text": "Page annotée (cadres verts = marques détectées) :"},
                          image_block(page_img)]
         for mid, color, img in crops:
-            content += [{"type": "text", "text": f"Marque {mid} ({color}), agrandie :"}, image_block(img, 900)]
+            content += [{"type": "text", "text": prompts.crop_label(mid, color) + " :"}, image_block(img, 900)]
         content.append({"type": "text", "text": prompts.page_request(lines, marks, group, has_insert_pages)})
         data = self._tool_call(prompts.PAGE_SYSTEM, content, "operations",
                                "Opérations demandées par les marques de la page.", inline_schema(PageEdits))
         try:
-            return PageEdits.model_validate(data)
+            return validate_lenient(PageEdits, data)
+        except ValidationError as e:
+            raise LLMError(f"Réponse de Claude invalide : {e.errors()[0]['msg']}") from e
+
+    def read_correction(self, images, lines, item, instruction) -> PageEdits:
+        content: list = []
+        for label, img in images:
+            content += [{"type": "text", "text": label}, image_block(img, 1200)]
+        content.append({"type": "text", "text": prompts.correction_request(lines, item, instruction)})
+        data = self._tool_call(prompts.CORRECTION_SYSTEM, content, "operations", "Opérations demandées par la consigne.",
+                               inline_schema(PageEdits))
+        try:
+            return validate_lenient(PageEdits, data)
         except ValidationError as e:
             raise LLMError(f"Réponse de Claude invalide : {e.errors()[0]['msg']}") from e
 
@@ -129,6 +153,6 @@ class ClaudeClient:
         data = self._tool_call(prompts.INSERT_SYSTEM, content, "renvois", "Blocs numérotés de la page ajoutée.",
                                inline_schema(InsertPage))
         try:
-            return InsertPage.model_validate(data)
+            return validate_lenient(InsertPage, data)
         except ValidationError as e:
             raise LLMError(f"Réponse de Claude invalide : {e.errors()[0]['msg']}") from e

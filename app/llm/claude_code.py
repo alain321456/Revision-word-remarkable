@@ -25,7 +25,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import prompts
 from .claude import LLMError, inline_schema
-from .schemas import InsertPage, PageEdits
+from .schemas import InsertPage, PageEdits, first_json_object, validate_lenient
 
 log = logging.getLogger(__name__)
 TIMEOUT_S = 420
@@ -57,9 +57,7 @@ def _run(cmd: list[str], stdin: str, cwd: Path) -> tuple[int, str, str]:
 
 def _json_object(text: str) -> dict:
     """The JSON object of the answer (alone, or inside a ```json block, or surrounded by a sentence)."""
-    m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.S)
-    raw = m.group(1) if m else text[text.find("{"): text.rfind("}") + 1]
-    return json.loads(raw)
+    return first_json_object(text)
 
 
 class ClaudeCodeClient:
@@ -114,7 +112,7 @@ class ClaudeCodeClient:
                         raise LLMError(f"Claude Code n'est pas connecté : lancez « claude » puis /login ({detail})")
                     raise LLMError(f"Claude Code a échoué : {detail}")
                 try:
-                    return model.model_validate(_json_object(text))
+                    return validate_lenient(model, _json_object(text))
                 except (ValueError, ValidationError) as e:
                     last = str(e)[:200]
                     prompt += "\n\nTa réponse précédente n'était pas un JSON valide pour ce schéma. Réponds par le JSON seul."
@@ -122,9 +120,21 @@ class ClaudeCodeClient:
 
     def read_page(self, page_img, crops, lines, marks, group, has_insert_pages) -> PageEdits:
         images = [("page annotée (cadres verts = marques détectées)", page_img)]
-        images += [(f"marque {mid} ({color}) agrandie", img) for mid, color, img in crops]
+        images += [(prompts.crop_label(mid, color), img) for mid, color, img in crops]
         return self._ask(prompts.PAGE_SYSTEM, prompts.page_request(lines, marks, group, has_insert_pages), images,
                          PageEdits)
+
+    def read_correction(self, images, lines, item, instruction) -> PageEdits:
+        """images: [(label, image)] (the mark enlarged, the annotated page)."""
+        return self._ask(prompts.CORRECTION_SYSTEM, prompts.correction_request(lines, item, instruction), images,
+                         PageEdits)
+
+    def transcribe(self, images: list[tuple[str, "Image.Image"]]) -> dict[str, tuple[str, bool, str]]:
+        """Handwriting alone (script reading): {id: (text, sure, other reading)}."""
+        from .schemas import Readings
+        res = self._ask(prompts.TRANSCRIBE_SYSTEM, prompts.transcribe_request([i for i, _ in images]),
+                        [(f"{i} : écriture seule", img) for i, img in images], Readings)
+        return {r.id.strip(): (r.texte.strip(), r.sur, r.autre.strip()) for r in res.lectures}
 
     def read_insert_page(self, page_img) -> InsertPage:
         return self._ask(prompts.INSERT_SYSTEM, "Transcris les blocs numérotés de cette page.",

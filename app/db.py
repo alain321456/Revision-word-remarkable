@@ -20,6 +20,11 @@ class Database:
         c = self.connect()
         try:
             c.executescript(_SCHEMA.read_text(encoding="utf-8"))
+            if "archived_at" not in {r["name"] for r in c.execute("PRAGMA table_info(documents)")}:  # before 2026-12-16
+                c.execute("ALTER TABLE documents ADD COLUMN archived_at TEXT")
+                # what the old « Terminer » button had closed goes to the archives
+                c.execute("UPDATE documents SET archived_at=updated_at WHERE status='TERMINE' "
+                          "AND message='Révision terminée à la main'")
         finally:
             c.close()
 

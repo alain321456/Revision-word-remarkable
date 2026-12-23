@@ -2,7 +2,6 @@
 No arbitrary path is ever received: documents are named by their code, images by a strict pattern inside a round folder."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import secrets
@@ -61,15 +60,16 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
         ui["heartbeat"] = time.monotonic()
         docs = []
         for d in db.query("SELECT * FROM documents ORDER BY updated_at DESC"):
-            rounds = [dict(r) for r in db.query("SELECT id, n, status, message, marks, applied, comments, verify, "
-                                                "received_at, applied_at FROM rounds WHERE code=? ORDER BY id DESC",
-                                                d["code"])]
+            rounds = [dict(r) for r in db.query("SELECT id, n, file_name, status, message, marks, applied, comments, "
+                                                "verify, received_at, applied_at FROM rounds WHERE code=? "
+                                                "AND status != 'REMPLACE' ORDER BY id DESC", d["code"])]
             docs.append({**dict(d), "rounds": rounds,
                          "present": (settings.docs_dir / d["docx_name"]).exists()})
         return JSONResponse({
             "documents": docs, "unregistered": loop.unregistered(), "auto_send": settings.auto_send_new,
-            "paired": remarkable.is_paired(settings.data_dir), "connect_url": remarkable.CONNECT_URL,
-            "claude": getattr(claude, "name", "") if claude else "", "docs_dir": str(settings.docs_dir), "inbox_dir": str(settings.inbox_dir),
+            "paired": remarkable.is_paired(settings.remarkable_dir), "connect_url": remarkable.CONNECT_URL,
+            "claude": getattr(claude, "name", "") if claude else "",
+            "engine": claude.describe() if hasattr(claude, "describe") else None, "docs_dir": str(settings.docs_dir), "inbox_dir": str(settings.inbox_dir),
             "folder": settings.remarkable_folder, "busy": worker.busy(), "error": loop.inbox_error or worker.last_error,
             "changes": db.change_counter(),
             "calibration": {"message": loop.calibration().get("message", ""),
@@ -95,6 +95,10 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
             worker.submit(lambda: loop.fetch_from_tablet(code))
         elif what == "finish":
             worker.submit(lambda: loop.finish(code))
+        elif what == "archive":  # put away, as in agent-taches (the Word stays in the folder)
+            loop.archive(code, True)
+        elif what == "unarchive":
+            loop.archive(code, False)
         else:
             return JSONResponse({"error": "Action inconnue"}, status_code=400)
         return JSONResponse({"ok": True})
@@ -107,12 +111,59 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
         worker.submit(lambda: loop.enroll(name))
         return JSONResponse({"ok": True})
 
-    async def round_detail(request: Request):
+    def round_or_none(request: Request) -> int | None:
         rid = int(request.path_params["rid"])
-        if not db.one("SELECT 1 FROM rounds WHERE id=?", rid):
+        return rid if db.one("SELECT 1 FROM rounds WHERE id=?", rid) else None
+
+    async def round_detail(request: Request):
+        rid = round_or_none(request)
+        if rid is None:
             return JSONResponse({"error": "Tour inconnu"}, status_code=404)
-        f = loop.rdir(rid) / "result.json"
-        return JSONResponse(json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"details": []})
+        return JSONResponse(loop.round_details(rid))  # details + ready-made choices + corrections of each point
+
+    async def engine(request: Request):
+        """Who reads the annotations: claude | local | script | layer (kept in data/engine.json)."""
+        if not hasattr(claude, "set"):
+            return JSONResponse({"error": "Choix non disponible"}, status_code=409)
+        body = await request.json()
+        try:
+            claude.set(str(body.get("text", "")))
+        except ValueError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return JSONResponse(claude.describe())
+
+    async def item_correction(request: Request):
+        """Instruction typed by the user for one point to check (applied with « Appliquer »)."""
+        rid = round_or_none(request)
+        if rid is None:
+            return JSONResponse({"error": "Tour inconnu"}, status_code=404)
+        body = await request.json()
+        try:
+            loop.set_correction(rid, int(request.path_params["index"]), str(body.get("text", "")))
+        except IndexError:
+            return JSONResponse({"error": "Élément inconnu"}, status_code=404)
+        return JSONResponse({"ok": True})
+
+    async def item_choice(request: Request):
+        """One of the ready-made choices of a point to check (-1 = none)."""
+        rid = round_or_none(request)
+        if rid is None:
+            return JSONResponse({"error": "Tour inconnu"}, status_code=404)
+        body = await request.json()
+        try:
+            loop.set_choice(rid, int(request.path_params["index"]), int(str(body.get("text", "")).strip()))
+        except ValueError:
+            return JSONResponse({"error": "Choix invalide"}, status_code=400)
+        except IndexError:
+            return JSONResponse({"error": "Élément ou choix inconnu"}, status_code=404)
+        return JSONResponse({"ok": True})
+
+    async def apply_corrections(request: Request):
+        rid = round_or_none(request)
+        if rid is None:
+            return JSONResponse({"error": "Tour inconnu"}, status_code=404)
+        worker.submit(lambda: loop.apply_corrections(rid))
+        return JSONResponse({"ok": True})
 
     async def round_retry(request: Request):
         rid = int(request.path_params["rid"])
@@ -131,14 +182,14 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
     async def pair(request: Request):
         body = await request.json()
         try:
-            remarkable.pair(settings.data_dir, str(body.get("code", "")))
+            remarkable.pair(settings.remarkable_dir, str(body.get("code", "")))
         except remarkable.RemarkableError as e:
             return JSONResponse({"error": str(e)}, status_code=400)
         worker.submit(loop.retry_unsent)  # versions waiting for the tablet go now
         return JSONResponse({"ok": True})
 
     async def unpair(request: Request):
-        remarkable.unpair(settings.data_dir)
+        remarkable.unpair(settings.remarkable_dir)
         return JSONResponse({"ok": True})
 
     async def calibration(request: Request):
@@ -165,6 +216,10 @@ def create_app(settings, loop, worker, token: str, claude=None, allowed_hosts=No
         Route("/api/documents/{code:str}/{what:str}", action, methods=["POST"]),
         Route("/api/enroll", enroll, methods=["POST"]),
         Route("/api/rounds/{rid:int}", round_detail),
+        Route("/api/engine", engine, methods=["POST"]),
+        Route("/api/rounds/{rid:int}/items/{index:int}/correction", item_correction, methods=["PUT"]),
+        Route("/api/rounds/{rid:int}/items/{index:int}/choice", item_choice, methods=["PUT"]),
+        Route("/api/rounds/{rid:int}/corrections", apply_corrections, methods=["POST"]),
         Route("/api/rounds/{rid:int}/retry", round_retry, methods=["POST"]),
         Route("/api/rounds/{rid:int}/image/{name:str}", round_image),
         Route("/api/remarkable/pair", pair, methods=["POST"]),

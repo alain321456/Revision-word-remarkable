@@ -1,0 +1,114 @@
+[
+ {
+  "slice_id": "p01_b01",
+  "description": "Section 2.1 - Proposed trial design",
+  "edits": [
+   {
+    "action": "replace",
+    "target_text": "balanced 2×2 factorial",
+    "new_text": "identical",
+    "confidence": 1.0
+   },
+   {
+    "action": "replace",
+    "target_text": "diet quality's impact",
+    "new_text": "impact of high exposure to emulsifiers and thickeners",
+    "confidence": 1.0,
+    "note": "Renvoi 1) avec flèche montante en haut à droite"
+   },
+   {
+    "action": "delete",
+    "target_text": "4-week",
+    "confidence": 1.0
+   },
+   {
+    "action": "replace",
+    "target_text": "one with low-exposure additives and the other with high-exposure additives from ultra-processed foods.",
+    "new_text": "to emulsifiers and thickeners",
+    "confidence": 1.0,
+    "note": "Renvoi 2) avec flèche descendante sous le paragraphe"
+   },
+   {
+    "action": "replace",
+    "target_text": "over 7 days.",
+    "new_text": "and symptoms",
+    "confidence": 1.0
+   }
+  ]
+ },
+ {
+  "slice_id": "p01_b02",
+  "description": "Section 2.2 - Paragraphe 1 (In this study...)",
+  "edits": [
+   {
+    "action": "delete",
+    "target_text": "In this study,",
+    "confidence": 1.0,
+    "note": "Suppression avec capitale 'p' sur participants"
+   },
+   {
+    "action": "insert_before",
+    "target_text": "high exposure",
+    "new_text": "essentially",
+    "confidence": 1.0
+   },
+   {
+    "action": "delete",
+    "target_text": "(Bourdeau-Julien et al., 2023; Castonguay-Paradis et al., 2020)",
+    "confidence": 1.0
+   }
+  ]
+ },
+ {
+  "slice_id": "p01_b03",
+  "description": "Section 2.2 - Paragraphe 2 (The crossover design...)",
+  "edits": [
+   {
+    "action": "delete",
+    "target_text": "ensures controlled comparison by maintaining identical meal sequences in each phase through a 7-day cyclic menu. The primary outcome will focus on meal-provoked intestinal permeability, with secondary outcomes including inflammation markers, stool parameters, breath gases, and digestive quality of life over a 7-day assessment period.",
+    "confidence": 1.0,
+    "note": "Bloc barré + mention '(exemple)' en haut"
+   }
+  ]
+ },
+ {
+  "slice_id": "p01_b04",
+  "description": "Section 2.2 - Paragraphe 3 (Additive exposure is quantified...)",
+  "edits": [
+   {
+    "action": "delete",
+    "target_text": "Additive exposure is quantified based on the proportion of emulsifiers and thickeners in UPFs, capturing high versus low exposure scenarios. The Low-exposure phase includes non-UPF unmodified additives, while the High-exposure phase incorporates a mix typical of UPFs (>95th percentile) (Brassard et al., 2022).",
+    "confidence": 1.0
+   }
+  ]
+ },
+ {
+  "slice_id": "p01_b05",
+  "description": "Section 2.2 - Paragraphe 4 (The intervention phases...)",
+  "edits": [
+   {
+    "action": "insert_after",
+    "target_text": "phases",
+    "new_text": "meals, days and phase as well as food matrices",
+    "confidence": 1.0
+   },
+   {
+    "action": "delete",
+    "target_text": "each phase. This design allows for precise measurement of digestive outcomes attributable to varying additive content. By alternating between these two dietary conditions, the study aims to assess the impact of high exposure to additives on digestive health.",
+    "confidence": 1.0
+   }
+  ]
+ },
+ {
+  "slice_id": "p01_b08",
+  "description": "Section 2.2 - Dernier paragraphe (Menus are based...)",
+  "edits": [
+   {
+    "action": "replace",
+    "target_text": "(Froesch et al., 1965).",
+    "new_text": "as previously.",
+    "confidence": 1.0
+   }
+  ]
+ }
+]

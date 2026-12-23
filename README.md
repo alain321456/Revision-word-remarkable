@@ -34,7 +34,7 @@ L'agent démarre aussi à l'ouverture de session, sans fenêtre : la boucle tour
 3. **Renvoyer** : dans la fenêtre de l'agent, bouton **« Récupérer de la tablette »** du document.
    (Autre possibilité : Partager › Envoyer par courriel → votre adresse Outlook, avec le flux Power Automate.)
 4. L'agent écrit les corrections dans le Word (suivi des modifications ; vos commentaires bleus en commentaires Word) et
-   envoie la **v2** : changements en **jaune pâle**, points à vérifier en **orange pâle**, sans les commentaires.
+   envoie la **v2** : changements en **bleu pâle**, points à vérifier en **orange pâle**, sans les commentaires.
 5. On recommence. Une version renvoyée **sans aucune annotation** termine la révision.
 
 Si le Word est ouvert quand le retour arrive, l'agent attend que vous le fermiez (« Fermez le Word »).
@@ -44,4 +44,15 @@ marque dans la fenêtre de l'agent (« Détails »).
 ## Fenêtre de l'agent
 
 Documents en révision, version, état, derniers retours (modifications, commentaires, à vérifier), boutons « Ouvrir le Word »,
-« Renvoyer » (nouvelle version après des retouches à l'ordinateur), « Terminer ».
+« Renvoyer » (nouvelle version après des retouches à l'ordinateur), « Archiver » (les documents archivés restent en bas,
+« Désarchiver » pour les reprendre).
+
+**Lecture** (en haut) : qui lit les annotations : **Claude**, **Local (Ollama)** (rien ne sort du PC), **Script + IA** (le code lit
+les rayures et les flèches, l'IA locale seulement l'écriture) ou **Calque + Claude** (Claude ne voit que le calque des notes,
+jamais le document). Les deux derniers demandent un retour pris avec « Récupérer de la tablette ».
+
+**Détails** d'un retour : les points « À vérifier » d'abord, avec des choix tout prêts (l'autre lecture, l'autre endroit,
+« Ignorer ») ou une consigne à l'IA ; « Appliquer » écrit tout dans le Word en une seule nouvelle version.
+
+Facultatif : `data\lexique.txt` (un terme par ligne ; `UPE => UPF` pour corriger une écriture souvent mal lue) et
+`data\modeles.json` (réglages des modèles Ollama).

@@ -11,7 +11,7 @@ Réviser un document Word **au stylet** sur la reMarkable Paper Pro, sans jamais
 3. un flux Power Automate dépose le PDF annoté dans `INBOX_DIR` (dossier OneDrive synchronisé) ;
 4. l'agent détecte l'encre, Claude lit les marques, le script écrit les corrections **dans le Word de référence**
    (suivi des modifications, commentaires) ;
-5. la v2 repart sur la tablette, **changements surlignés en jaune pâle**, « À vérifier » en orange pâle, sans les commentaires ;
+5. la v2 repart sur la tablette, **changements surlignés en bleu pâle**, « À vérifier » en orange pâle, sans les commentaires ;
 6. la boucle s'arrête quand une version revient **sans aucune marque** (ou bouton « Terminer »).
 
 ```
@@ -44,7 +44,7 @@ Word (DOCS_DIR) ─▶ copie d'affichage ─▶ PDF ─▶ code en pied de page 
 ## 4. Envoi d'une version (`loop.send_version`)
 
 1. **Copie d'affichage** (`docx_ops/display.py`) du Word de référence : toutes les modifications suivies acceptées,
-   celles **du dernier tour** (auteur `AUTHOR` + date du tour) ombrées `FFF3B0` ; une suppression du tour ombre le caractère
+   celles **du dernier tour** (auteur `AUTHOR` + date du tour) ombrées `CFE4FF` (bleu pâle) ; une suppression du tour ombre le caractère
    qui suit ; texte sous un commentaire « ⚠ À vérifier » (auteur `Agent révision`) ombré `FFD9B3` ; **tous les commentaires
    retirés**. Les marques de paragraphe insérées/supprimées sont neutralisées : la liste des paragraphes reste celle de la
    « vue acceptée » du Word (§7).
@@ -108,6 +108,27 @@ Autre chemin de retour, sans courriel : bouton **« Récupérer de la tablette �
 5. Aucun trait → message « Aucune annotation pour l'instant », aucun tour créé. Sinon : `process_return` (même chaîne que
    le courriel), empreinte = traits lus (un même état de la tablette n'est jamais traité deux fois).
 
+## 6 ter. Lecteurs des annotations (repris d'`agent-taches/app/revision/`)
+
+Le choix « Lecture » en haut de la fenêtre (`llm/switch.py`, `data/engine.json`) désigne qui lit un retour :
+
+| Choix | Qui lit quoi | Sort du PC |
+|---|---|---|
+| Claude | Claude lit les pages annotées (`interpret.py`) | pages, à Claude |
+| Local (Ollama) | modèle de vision d'Ollama (`llm/ollama_vision.py`, `OLLAMA_MODEL`) | rien |
+| Script + IA | le code lit rayures, flèches, « // », entourés (`script_read.py`) ; l'IA locale ne lit que l'écriture, dessinée seule | rien |
+| Calque + Claude | même lecture par le code ; Claude reçoit le calque des notes seul, le transcrit avec les flèches mesurées, puis donne son avis sur les points douteux (`layer_read.py`) | calque des notes seulement |
+
+Script + IA et Calque + Claude demandent les traits de la tablette (`strokes.json`, sauvés par « Récupérer de la tablette »).
+Après la lecture, `data/lexique.txt` (un terme par ligne, `UPE => UPF` pour une correction) corrige l'écriture lue (`lexicon.py`),
+et `data/modeles.json` règle chaque modèle Ollama (options, `keep_alive`, seuil approché). Mesures et comparaison :
+`python -m app.bench <tour>` (exactitude, temps, mémoire vidéo par modèle, vérité terrain `gold.json`) et `python -m app.compare <tour>`.
+
+« Détails » d'un retour : les points « À vérifier » d'abord, chacun avec ses **choix tout prêts** (tel que lu, l'autre lecture,
+l'autre endroit…, « Ignorer ») et une **consigne** pour l'IA ; « Appliquer » écrit tout en une seule nouvelle version
+(`loop.apply_corrections`). Les points tranchés par l'avis de Claude restent visibles. « Archiver » range un document
+(`documents.archived_at`) sans changer son état ; les documents fermés par l'ancien « Terminer » passent aux Archives.
+
 ## 7. Application au Word (`apply.py`, `docx_ops/`)
 
 - **Vue acceptée** (`textmodel.py`) : paragraphes du corps dans l'ordre (tableaux compris, zones de texte exclues) ;
@@ -163,9 +184,10 @@ le raccourci du bureau rouvre la page de l'instance déjà lancée. `IDLE_QUIT_M
 - D2 : identification = **nom du fichier** `REV-xxxx vN - Titre.pdf` + **code en pied de page** de chaque page.
 - D3 : envoi = API sync reMarkable non officielle, module partagé avec `agent-taches` du dépôt `Personal-projects` (copie identique).
 - D4 : code de couleurs du §5 (rouge ou noir = corrections, bleu = commentaires) ; barré + mot au-dessus = remplacement.
-- D5 : commentaires bleus **absents** du PDF renvoyé ; changements du tour en jaune pâle, « À vérifier » en orange pâle.
+- D5 : commentaires bleus **absents** du PDF renvoyé ; changements du tour en bleu pâle (`CFE4FF`), « À vérifier » en orange pâle.
 - D6 : Word de référence modifié **directement**, en suivi des modifications, après sauvegarde ; jamais pendant qu'il est ouvert.
 - D7 : en cas de doute, **commentaire « ⚠ À vérifier »**, jamais de correction devinée.
 - D8 : fin de boucle = version revenue sans marque.
 - D10 : retour possible **depuis la tablette sur clic** (« Récupérer de la tablette »), le courriel reste en secours.
+- D11 : moteur de lecture d'`agent-taches` repris tel quel (2026-12-23) ; changements du tour en bleu pâle.
 - D9 : moteur IA par défaut = **forfait Claude Pro par Claude Code** (`claude -p`), clé API en option (`AI_ENGINE`).

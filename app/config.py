@@ -41,8 +41,11 @@ class Settings:
     docs_dir: Path = ROOT / "documents"        # the Word files under revision (the reference files)
     inbox_dir: Path = ROOT / "retours"         # annotated PDFs dropped by Power Automate
     data_dir: Path = ROOT / "data"
+    remarkable_dir: Path | None = None         # where the reMarkable token lives (default: data_dir)
     web_dir: Path = ROOT / "web"
     ai_engine: str = "auto"                    # auto | api | claude-code (auto: API if a key is set, else Claude Code)
+    ollama_url: str = "http://127.0.0.1:11434"  # local reading (« Local », « Script + IA »)
+    ollama_model: str = "qwen2.5vl:7b"         # local vision model (data/modeles.json may add others for the bench)
     claude_code_path: str = ""                 # claude.exe / claude.cmd if not found on PATH
     claude_code_model: str = "sonnet"
     anthropic_api_key: str = ""
@@ -52,15 +55,20 @@ class Settings:
     rm_width: float = 1404                     # reMarkable stroke grid (« Récupérer de la tablette »), checked in J0
     rm_height: float = 1872
     remarkable_folder: str = ""                # "" = root of « Mon reMarkable » (fast); a folder name = searched once
+    done_folder: str = ""                      # folder where a document goes once fetched from the tablet ("" = stays in place)
     auto_send_new: bool = True
     author: str = "Révision reMarkable"        # author of the tracked changes
-    comment_author: str = "Commentaire (reMarkable)"
+    comment_author: str = "Note"              # author of the blue comments in Word (user choice, as in agent-taches)
     verify_author: str = "Agent révision"
     poll_seconds: float = 5
     backup_keep: int = 20
     host: str = "127.0.0.1"
     port: int = 0
     idle_quit_minutes: int = 0                 # 0 = keeps running (it must be there when an annotated PDF comes back)
+
+    def __post_init__(self):
+        if self.remarkable_dir is None:
+            self.remarkable_dir = self.data_dir
 
     @property
     def db_path(self) -> Path:
@@ -84,6 +92,8 @@ def load(env_file: Path | None = None, **overrides) -> Settings:
     s.anthropic_api_key = env.get("ANTHROPIC_API_KEY", "")
     s.ai_engine = env.get("AI_ENGINE", s.ai_engine).strip().lower() or "auto"
     s.claude_code_path = env.get("CLAUDE_CODE_PATH", "")
+    s.ollama_url = env.get("OLLAMA_URL", "").strip() or s.ollama_url
+    s.ollama_model = env.get("OLLAMA_MODEL", "").strip() or s.ollama_model
     s.claude_code_model = env.get("CLAUDE_CODE_MODEL", s.claude_code_model)
     s.claude_model = env.get("CLAUDE_MODEL", s.claude_model)
     s.claude_url = env.get("CLAUDE_URL", s.claude_url)
@@ -100,4 +110,6 @@ def load(env_file: Path | None = None, **overrides) -> Settings:
     s.idle_quit_minutes = int(env.get("IDLE_QUIT_MINUTES", s.idle_quit_minutes))
     for k, v in overrides.items():
         setattr(s, k, v)
+    if "remarkable_dir" not in overrides:  # the token lives with the data (data_dir may have been changed above)
+        s.remarkable_dir = s.data_dir
     return s

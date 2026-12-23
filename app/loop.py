@@ -1,4 +1,5 @@
-"""The revision loop.
+"""The revision loop (same as agent-taches/app/revision/loop.py of the Personal-projects repository; the reMarkable
+token is in self.s.remarkable_dir = data/).
 
     Word in DOCS_DIR ──enroll──▶ code REV-xxxx, v1 ──send_version──▶ display copy → PDF → code on every page → page map
          ▲                                                              │ → reMarkable folder « Révision »
@@ -18,6 +19,7 @@ import logging
 import os
 import shutil
 import time
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -113,18 +115,18 @@ class Loop:
 
     def _remarkable_upload(self, pdf: Path, name: str) -> str:
         from . import remarkable
-        if not remarkable.is_paired(self.s.data_dir):
+        if not remarkable.is_paired(self.s.remarkable_dir):
             raise remarkable.RemarkableError("Tablette non jumelée : entrez le code dans la fenêtre de l'agent")
         folder = (self.s.remarkable_folder or "").strip()
         if not folder:  # root of « Mon reMarkable »: one document published, no search through the tablet
-            return "racine de « Mon reMarkable »", remarkable.upload(self.s.data_dir, pdf, name)
-        known = folder in remarkable._read_cfg(self.s.data_dir).get("folders", {})
+            return "racine de « Mon reMarkable »", remarkable.upload(self.s.remarkable_dir, pdf, name)
+        known = folder in remarkable._read_cfg(self.s.remarkable_dir).get("folders", {})
         log.info("Envoi de « %s » vers la tablette%s", name, "" if known else
                  " (première fois : recherche du dossier parmi tous les documents de la tablette, quelques minutes)")
         try:
-            return f"dossier « {folder} »", remarkable.upload_to_folder(self.s.data_dir, pdf, name, folder)
+            return f"dossier « {folder} »", remarkable.upload_to_folder(self.s.remarkable_dir, pdf, name, folder)
         except remarkable.SyncFormatError:
-            return "racine de « Mon reMarkable »", remarkable.upload(self.s.data_dir, pdf, name)
+            return "racine de « Mon reMarkable »", remarkable.upload(self.s.remarkable_dir, pdf, name)
 
     def master(self, code: str) -> Path:
         return self.s.docs_dir / self._doc(code)["docx_name"]
@@ -199,7 +201,7 @@ class Loop:
         return True
 
     def retry_unsent(self) -> None:
-        for d in self.db.query("SELECT code, version FROM documents WHERE status='A_ENVOYER'"):
+        for d in self.db.query("SELECT code, version FROM documents WHERE status='A_ENVOYER' AND archived_at IS NULL"):
             self.upload_version(d["code"], d["version"])
 
     # ------------------------------------------------------------------------------------------------ return
@@ -273,6 +275,8 @@ class Loop:
         rdir = self.rdir(rid)
         rdir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, rdir / "returned.pdf")
+        if f.with_suffix(".strokes.json").exists():
+            shutil.copy2(f.with_suffix(".strokes.json"), rdir / "strokes.json")
         if not keep:
             self._park(f, "traites")
         log.info("Retour reçu : REV-%s v%d (tour %d)", code, n, rid)
@@ -289,8 +293,14 @@ class Loop:
             return
         self._set_doc(code, "TRAITEMENT", f"Lecture des annotations de la v{n}…")
         try:
-            plan = interpret.analyze(self.claude, self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n,
-                                     self.rdir(rid))
+            reader = getattr(self.claude, "script_reader", None)  # « script » chosen in the panel
+            if reader is not None:
+                from . import script_read
+                plan = script_read.analyze(reader, self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n,
+                                           self.rdir(rid))
+            else:
+                plan = interpret.analyze(self.claude, self.vdir(code, n), self.rdir(rid) / "returned.pdf", code, n,
+                                         self.rdir(rid))
         except LLMError as e:
             self._set_round(rid, status="ERREUR", message=str(e))
             self._set_doc(code, "ERREUR", f"Lecture des annotations impossible : {e}")
@@ -300,6 +310,7 @@ class Loop:
             self._set_round(rid, status="ERREUR", message=f"{type(e).__name__}: {e}")
             self._set_doc(code, "ERREUR", "Lecture des annotations impossible (voir le journal)")
             return
+        self._lexicon(rid, plan)
         if not plan["edits"] and not plan["inserts"]:
             self._set_round(rid, status="SANS_ANNOTATION", marks=0)
             self._set_doc(code, "TERMINE", f"v{n} revenue sans annotation : révision terminée")
@@ -307,8 +318,19 @@ class Loop:
         self._set_round(rid, status="A_APPLIQUER", marks=plan["marks"])
         self.apply_round(rid)
 
+    lexicon: dict | None = None  # the author's lexicon (main.build), applied by the code after the reading
+    fuzzy_min: float = 0.85
+
+    def _lexicon(self, rid: int, plan: dict) -> None:
+        """Lexicon on the handwriting read (« UPE » → « UPF »), every change kept on its operation; plan.json rewritten."""
+        from . import lexicon
+        if self.lexicon and lexicon.apply_to_plan(plan, self.lexicon, self.fuzzy_min):
+            (self.rdir(rid) / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
+
     def apply_round(self, rid: int) -> bool:
         r = self.db.one("SELECT * FROM rounds WHERE id=?", rid)
+        if r is None or r["status"] not in ("A_APPLIQUER", "ATTENTE_WORD", "ERREUR", "RECU"):
+            return False  # applied already (two jobs queued): never written twice into the Word
         code = r["code"]
         master = self.master(code)
         if not master.exists():
@@ -346,7 +368,8 @@ class Loop:
 
     def fetch_from_tablet(self, code: str, sync=None) -> int | None:
         """« Récupérer de la tablette »: the current version, as annotated on the tablet, through the same pipeline."""
-        from . import remarkable, tablet_fetch as tf
+        from . import remarkable
+        from . import tablet_fetch as tf
         d = self._doc(code)
         n = d["version"]
         v = self.db.one("SELECT * FROM versions WHERE code=? AND n=?", code, n)
@@ -361,7 +384,7 @@ class Loop:
         self._set_doc(code, "TRAITEMENT", f"Récupération de la v{n} sur la tablette…")
         try:
             with remarkable._lock_sync:
-                sync = sync or remarkable._Sync(self.s.data_dir)
+                sync = sync or remarkable._Sync(self.s.remarkable_dir)
                 rm_id = v["rm_id"]
                 if not rm_id:
                     log.info("Recherche de « %s » parmi les documents de la tablette (version envoyée avant la mise à jour)",
@@ -382,8 +405,35 @@ class Loop:
         calib = self.calibration().get("sizes", {})
         dst = self.vdir(code, n) / f"tablette-{stamp_now().replace(':', '')}.pdf"
         tf.build_annotated_pdf(self.vdir(code, n) / "sent.pdf", pages, dst, self.s.rm_width, self.s.rm_height, calib)
+        try:  # vectors kept for the « script » reading (geometry by the code)
+            from .script_read import save_strokes
+            save_strokes(pages, self.vdir(code, n) / "sent.pdf", dst.with_suffix(".strokes.json"),
+                         self.s.rm_width, self.s.rm_height, calib)
+        except Exception:  # noqa: BLE001 — the other readers do not need them
+            log.exception("traits de la tablette non enregistrés")
         calib_tag = hashlib.sha256(json.dumps(calib, sort_keys=True).encode()).hexdigest()[:8]
-        return self.process_return(dst, digest=f"tablette:{code}:{n}:{fingerprint}:{calib_tag}", keep=True)
+        not_moved = self._move_fetched(sync, rm_id, v["pdf_name"])  # the annotated copy is on the disk now
+        rid = self.process_return(dst, digest=f"tablette:{code}:{n}:{fingerprint}:{calib_tag}", keep=True)
+        if not_moved:
+            d = self._doc(code)
+            self._set_doc(code, d["status"], f"{d['message']} — {not_moved}")
+        return rid
+
+    def _move_fetched(self, sync, rm_id: str, name: str) -> str:
+        """The fetched version leaves its place on the tablet for the folder « Récents » (moved, never deleted). It stays
+        readable by its id: a failed reading can be fetched again. Returns a message if it could not be moved."""
+        from . import remarkable
+        folder = (self.s.done_folder or "").strip()
+        if not folder:
+            return ""
+        try:
+            with remarkable._lock_sync:
+                if sync.move_document(rm_id, sync.folder_id(folder)):
+                    log.info("« %s » déplacé dans le dossier « %s » de la tablette", name, folder)
+            return ""
+        except Exception as e:  # noqa: BLE001 — the revision goes on whatever happens to the move
+            log.warning("déplacement de « %s » : %s", name, e)
+            return f"version annotée non déplacée vers « {folder} » sur la tablette : {e}"
 
     # ------------------------------------------------------------------------------------------------ calibration
     def calibration(self) -> dict:
@@ -397,19 +447,21 @@ class Loop:
 
     def calibration_send(self) -> None:
         """Calibration document (crosses) at the root of the tablet."""
-        from . import remarkable, tablet_fetch as tf
+        from . import remarkable
+        from . import tablet_fetch as tf
         pdf = self.s.data_dir / "calibration" / "REV-CALIBRATION.pdf"
         tf.make_calibration_pdf(pdf)
         cal = self.calibration()
         try:
-            cal["pending"] = remarkable.upload(self.s.data_dir, pdf, "Calibration révision.pdf")
+            cal["pending"] = remarkable.upload(self.s.remarkable_dir, pdf, "Calibration révision.pdf")
             cal["message"] = "Document « Calibration révision » sur la tablette : un petit rond sur chaque croix des 2 pages"
         except remarkable.RemarkableError as e:
             cal["message"] = f"Envoi de la calibration impossible : {e}"
         self._save_calibration(cal)
 
     def calibration_read(self, sync=None) -> None:
-        from . import remarkable, tablet_fetch as tf
+        from . import remarkable
+        from . import tablet_fetch as tf
         cal = self.calibration()
         if not cal.get("pending"):
             cal["message"] = "Envoyez d'abord le document de calibration"
@@ -417,7 +469,7 @@ class Loop:
             return
         try:
             with remarkable._lock_sync:
-                sync = sync or remarkable._Sync(self.s.data_dir)
+                sync = sync or remarkable._Sync(self.s.remarkable_dir)
                 pages, _ = tf.read_document(sync, cal["pending"])
             done = []
             for p in pages:
@@ -437,12 +489,191 @@ class Loop:
         with self.db.tx():
             pass
 
-    def finish(self, code: str) -> None:
-        self._set_doc(code, "TERMINE", "Révision terminée à la main")
+    # ------------------------------------------------------------------------------------------------ corrections
+    # « Détails » of a round: each « À vérifier » can get an instruction from the user (« Correction »); « Appliquer les
+    # corrections » sends them all to Claude, writes the result in the Word (tracked changes, same as a round), removes
+    # the « ⚠ À vérifier » comments that are solved and sends the next version. Recorded as a round of its own.
+    def round_details(self, rid: int) -> dict:
+        f = self.rdir(rid) / "result.json"
+        res = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"details": []}
+        corr = self._corrections(rid)
+        for i, d in enumerate(res.get("details", [])):
+            d["index"] = i
+            d["correction"] = corr.get(str(i))
+        return res
+
+    def _corrections(self, rid: int) -> dict:
+        try:
+            return json.loads((self.rdir(rid) / "corrections.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _save_corrections(self, rid: int, corr: dict) -> None:
+        (self.rdir(rid) / "corrections.json").write_text(json.dumps(corr, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def set_correction(self, rid: int, index: int, text: str) -> None:
+        details = self.round_details(rid).get("details", [])
+        if not 0 <= index < len(details):
+            raise IndexError(index)
+        corr = self._corrections(rid)
+        if text.strip():
+            corr[str(index)] = {"instruction": text.strip()[:2000], "status": "en attente", "message": ""}
+        else:
+            corr.pop(str(index), None)
+        self._save_corrections(rid, corr)
+        with self.db.tx():
+            pass
+
+    def set_choice(self, rid: int, index: int, k: int) -> None:
+        """One of the ready-made choices of a point to check (-1 = none); applied with « Appliquer »."""
+        details = self.round_details(rid).get("details", [])
+        if not 0 <= index < len(details):
+            raise IndexError(index)
+        opts = details[index].get("options") or []
+        corr = self._corrections(rid)
+        if k < 0:
+            corr.pop(str(index), None)
+        elif k < len(opts):
+            corr[str(index)] = {"option": k, "label": opts[k]["label"], "status": "en attente", "message": ""}
+        else:
+            raise IndexError(k)
+        self._save_corrections(rid, corr)
+
+    def _item_line(self, rid: int, item: dict) -> dict | None:
+        """Line of an item (older rounds did not keep it in result.json: taken back from plan.json)."""
+        if item.get("line"):
+            return item["line"]
+        try:
+            plan = json.loads((self.rdir(rid) / "plan.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        for e in plan.get("edits", []):
+            if (item.get("crops") and e.get("crops") == item["crops"]) or (
+                    item.get("marques") and e.get("marques") == item["marques"] and e.get("page", 0) + 1 == item["page"]):
+                return e.get("line")
+        return None
+
+    def _try_edits(self, rid, item, c, said, edits, work, sent_paras, round_date, done_details) -> bool:
+        """All or nothing for one point: written into work, its « ⚠ À vérifier » comment removed."""
+        trial = work.with_name("corrections-trial.docx")
+        out = apply.apply_plan(work, trial, sent_paras, {"edits": edits, "inserts": {}}, self.s.author, round_date,
+                               self.s.comment_author, self.s.verify_author, notes=False)
+        if out.verify:
+            c.update(status="échec", message="; ".join(x.get("raison", "") for x in out.details if x.get("raison"))
+                     or "consigne non applicable")
+            return False
+        os.replace(trial, work)
+        apply.remove_verify_comment(work, (item.get("crops") or [""])[0], item.get("page", 1),
+                                    item.get("marques", []), self.s.verify_author)
+        c.update(status="appliquée", message=f"{out.applied} modification(s), {out.comments} commentaire(s)"
+                                              if edits else "marque ignorée", _applied=out.applied, _comments=out.comments)
+        done_details += [{**x, "statut": x["statut"], "consigne": said} for x in out.details]
+        return True
+
+    def apply_corrections(self, rid: int) -> None:
+        from PIL import Image
+        r = self.db.one("SELECT * FROM rounds WHERE id=?", rid)
+        code, n = r["code"], r["n"]
+        master = self.master(code)
+        corr = self._corrections(rid)
+        todo = {k: v for k, v in corr.items() if v.get("status") != "appliquée"
+                and (v.get("instruction") or v.get("option") is not None)}
+        if not todo:
+            return
+        if self.claude is None and any(v.get("instruction") for v in todo.values()):
+            self._set_doc(code, "ERREUR", "Corrections : Claude n'est pas disponible")
+            return
+        if file_busy(master):
+            self._set_doc(code, "ATTENTE_WORD", f"Fermez « {master.name} » dans Word, puis relancez les corrections")
+            return
+        self._set_doc(code, "TRAITEMENT", f"Corrections ({len(todo)}) en cours…")
+        details = self.round_details(rid).get("details", [])
+        pages = pagemap.load(self.vdir(code, n) / "pagemap.json")
+        sent_paras = json.loads((self.vdir(code, n) / "paras.json").read_text(encoding="utf-8"))
+        before = sha256(master)
+        round_date = stamp_now()
+        work = self.rdir(rid) / "corrections-work.docx"
+        shutil.copy2(master, work)
+        done_details, applied, comments = [], 0, 0
+        for key, c in sorted(todo.items(), key=lambda kv: int(kv[0])):
+            item = details[int(key)]
+            j = max(0, item.get("page", 1) - 1)
+            lines = pages[j].lines if j < len(pages) else []
+            by_id = {ln.id: ln for ln in lines}
+            item = {**item, "line": self._item_line(rid, item)}
+            if c.get("option") is not None:  # a ready-made choice: no AI
+                opts = item.get("options") or []
+                if not 0 <= c["option"] < len(opts):
+                    c.update(status="échec", message="choix introuvable")
+                    continue
+                edits = [{**x, "page": j, "sur": True, "crops": item.get("crops", [])} for x in opts[c["option"]]["edits"]]
+                for d in edits:
+                    d.setdefault("line", item.get("line"))
+                    d.setdefault("dest_line", None)
+                if not self._try_edits(rid, item, c, c["label"], edits, work, sent_paras, round_date, done_details):
+                    continue
+                applied += c.pop("_applied", 0)
+                comments += c.pop("_comments", 0)
+                continue
+            images = []
+            for name, label in [((item.get("crops") or [""])[0], "La marque, agrandie"), (f"p{j + 1}-page.png", "La page annotée")]:
+                if name and (self.rdir(rid) / name).exists():
+                    images.append((label, Image.open(self.rdir(rid) / name)))
+            try:
+                res = self.claude.read_correction(images, [{"id": ln.id, "para": ln.para, "text": ln.text} for ln in lines],
+                                                  item, c["instruction"])
+            except LLMError as e:
+                c.update(status="échec", message=str(e))
+                continue
+            edits = []
+            for e in res.edits:
+                d = e.model_dump()
+                d.update(page=j, sur=True if d["type"] != "a_verifier" else False)
+                ln = by_id.get(d["ligne"]) or (pagemap.Line(**item["line"]) if item.get("line") else None)
+                d["line"] = asdict(ln) if ln else None
+                dl = by_id.get(d.get("dest_ligne") or "")
+                d["dest_line"] = asdict(dl) if dl else None
+                d["crops"] = item.get("crops", [])
+                edits.append(d)
+            if not self._try_edits(rid, item, c, c["instruction"], edits, work, sent_paras, round_date, done_details):
+                continue
+            applied += c.pop("_applied", 0)
+            comments += c.pop("_comments", 0)
+        self._save_corrections(rid, corr)
+        ok = sum(1 for c in todo.values() if c["status"] == "appliquée")
+        if not ok:
+            self._set_doc(code, "ENVOYE", "Corrections : aucune n'a pu être appliquée (voir « Détails »)")
+            return
+        if file_busy(master) or sha256(master) != before:
+            for c in todo.values():
+                if c["status"] == "appliquée":
+                    c.update(status="en attente", message="")
+            self._save_corrections(rid, corr)
+            self._set_doc(code, "ATTENTE_WORD", f"« {master.name} » a été ouvert ou modifié : relancez les corrections")
+            return
+        backups.backup(master, self.s.data_dir / "backups", self.s.backup_keep)
+        tmp = master.with_name(f".{master.stem}.rw-tmp.docx")
+        shutil.copy2(work, tmp)
+        os.replace(tmp, master)
+        with self.db.tx() as cx:  # recorded as a round of its own (shown with the others)
+            new = cx.execute("INSERT INTO rounds(code, n, file_name, file_sha, status, message, applied, comments, verify, "
+                             "round_date, received_at, applied_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (code, n, "Corrections", f"corrections:{rid}:{round_date}", "APPLIQUE",
+                              f"Corrections du tour {rid} : {ok} sur {len(todo)}", applied, comments, 0, round_date,
+                              now(), now())).lastrowid
+        self.rdir(new).mkdir(parents=True, exist_ok=True)
+        apply.save_outcome(apply.Outcome(applied, comments, 0, done_details), self.rdir(new) / "result.json")
+        log.info("Corrections du tour %d : %d/%d appliquées", rid, ok, len(todo))
+        self.send_version(code, round_date)
+
+    def archive(self, code: str, on: bool) -> None:
+        """Put away at the bottom of the panel, or taken back. Files, versions, returns and state are kept as they are."""
+        with self.db.tx() as c:
+            c.execute("UPDATE documents SET archived_at=? WHERE code=?", (now() if on else None, code))
 
     def retry_round(self, rid: int) -> None:
         r = self.db.one("SELECT status FROM rounds WHERE id=?", rid)
-        if r is None:
+        if r is None or r["status"] in ("APPLIQUE", "SANS_ANNOTATION"):  # done already (a second « Relancer » queued)
             return
         if (self.rdir(rid) / "plan.json").exists() and r["status"] in ("A_APPLIQUER", "ATTENTE_WORD", "ERREUR"):
             self.apply_round(rid)

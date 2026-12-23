@@ -1,4 +1,4 @@
-"""« Récupérer de la tablette »: page order, stroke geometry, rebuilt PDF, whole round from a fake reMarkable cloud."""
+"""Copie des tests de Revision-word-remarkable pour l'outil « reMarkable » (app/revision)."""
 from __future__ import annotations
 
 import json
@@ -14,8 +14,8 @@ from app.db import Database
 from app.docx_ops.textmodel import paragraph_texts
 from app.loop import Loop
 from app.pdf_ops import export
-from conftest import FakeClaude, make_docx, needs_soffice, word_box
-from test_loop import TEXT, _pages
+from revision_helpers import FakeClaude, make_docx, needs_soffice, word_box
+from test_revision_loop import TEXT, _pages
 
 
 def test_page_order_both_formats():
@@ -103,9 +103,14 @@ def test_round_from_the_tablet(tmp_path: Path, fake_remarkable):
                ["rouge", rm([(ex1 + 6, ey0 - 2), (ex1 + 9, ey0 - 6), (ex1 + 9, ey1)])],
                ["bleu", rm([(cx0, cy1 + 2), (cx1 + 40, cy1 + 2)])]],
         "added": [["noir", rm([(80, 100), (300, 100)])]]})
+    moves = []
+    cloud.folder_id = lambda name: f"dossier {name}"
+    cloud.move_document = lambda doc, parent: moves.append((doc, parent)) or True
+    lp.s.done_folder = "Récents"
     rid = lp.fetch_from_tablet(code, sync=cloud)
     r = lp.db.one("SELECT * FROM rounds WHERE id=?", rid)
     assert r["status"] == "APPLIQUE", r["message"]
+    assert moves == [("doc-1", "dossier Récents")]
     assert (r["applied"], r["comments"], r["verify"]) == (2, 1, 0)
     assert paragraph_texts(Document(str(master)).element.body)[0] == \
         "Le transport rapide des ions est essentiel, surtout dans les neurones myélinisés."
@@ -180,3 +185,19 @@ def test_calibration_read_from_cloud(tmp_path, fake_remarkable):
     lp.calibration_read(sync=cloud)
     cal = lp.calibration()
     assert "Letter" in cal["message"] and list(cal["sizes"]) == ["612x792"]
+
+
+def test_failed_move_never_stops_the_revision(tmp_path):
+    s = config.load(env_file=tmp_path / "none.env", docs_dir=tmp_path / "docs", inbox_dir=tmp_path / "inbox",
+                    data_dir=tmp_path / "data")
+    lp = Loop(s, Database(s.db_path), FakeClaude(_pages), uploader=lambda pdf, name: ("test", "doc-1"))
+
+    class Broken:
+        def folder_id(self, name):
+            raise RuntimeError("nuage fermé")
+
+        def move_document(self, doc, parent):
+            return True
+    assert lp._move_fetched(Broken(), "doc-1", "REV") == ""  # no folder set: the tablet is not touched
+    s.done_folder = "Récents"
+    assert "nuage fermé" in lp._move_fetched(Broken(), "doc-1", "REV")

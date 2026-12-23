@@ -1,4 +1,4 @@
-"""Whole loop without the tablet nor Claude: Word → v1 PDF → pen strokes → return → tracked changes → v2."""
+"""Copie des tests de Revision-word-remarkable pour l'outil « reMarkable » (app/revision)."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from app.db import Database
 from app.docx_ops.textmodel import paragraph_texts
 from app.loop import Loop
 from app.pdf_ops import export
-from conftest import FakeClaude, draw, make_docx, needs_soffice, word_box
+from revision_helpers import FakeClaude, draw, make_docx, needs_soffice, word_box
 
 TEXT = ["Le transport très rapide des ions est essentiel.",
         "Les canaux sodiques s'ouvrent pendant la dépolarisation de la membrane.",
@@ -83,7 +83,7 @@ def test_full_round(tmp_path: Path):
     assert texts[0] == "Le transport rapide des ions est essentiel, surtout dans les neurones myélinisés."
     xml = master.element.body.xml
     assert "<w:del " in xml and "<w:ins " in xml and 'w:author="Révision reMarkable"' in xml
-    assert [c.text for c in master.comments] == ["Préciser lesquels"]
+    assert [(c.author, c.text) for c in master.comments] == [("Note", "Préciser lesquels")]
     assert any(p.name.startswith("Chapitre 3_") for p in (lp.s.data_dir / "backups" / "Chapitre 3").iterdir())
     assert (lp.s.inbox_dir / "traites" / f"REV-{code} v1 - Chapitre 3.pdf").exists()
 
@@ -91,7 +91,7 @@ def test_full_round(tmp_path: Path):
     assert doc["version"] == 2 and doc["status"] == "ENVOYE" and sent[-1][1].startswith(f"REV-{code} v2")
     display = Document(str(lp.vdir(code, 2) / "display.docx"))
     dx = display.element.body.xml
-    assert "FFF3B0" in dx and "<w:del " not in dx and "commentReference" not in dx
+    assert "CFE4FF" in dx and "<w:del " not in dx and "commentReference" not in dx
     assert paragraph_texts(display.element.body) == texts
     calls = [c[0] for c in claude.calls]
     assert calls.count("insert") == 1
@@ -214,3 +214,45 @@ def test_root_upload_does_not_search_folders(tmp_path: Path, monkeypatch):
     pdf.write_bytes(b"%PDF")
     assert lp._remarkable_upload(pdf, "REV-abcd v1 - X.pdf") == ("racine de « Mon reMarkable »", "doc-1")
     assert calls == [("root", "REV-abcd v1 - X.pdf")]
+
+
+@needs_soffice
+def test_user_corrections_applied_in_batch(tmp_path: Path):
+    def pages(lines, marks):
+        first = next(ln for ln in lines if "transport" in ln["text"])
+        return [{"type": "supprimer", "marques": [marks[0]["id"]], "ligne": first["id"], "cible": "inexistant"}]
+
+    def correct(lines, item, instruction):
+        first = next(ln for ln in lines if "transport" in ln["text"])
+        cible = "rapide" if "rapide" in instruction else "introuvable"
+        return [{"type": "supprimer", "ligne": first["id"], "cible": cible}]
+    claude = FakeClaude(pages, correct=correct)
+    lp, sent = _loop(tmp_path, claude)
+    master = make_docx(lp.s.docs_dir / "Doc.docx", TEXT)
+    lp.tick()
+    code = lp.db.one("SELECT code FROM documents")["code"]
+    v1 = lp.vdir(code, 1) / "sent.pdf"
+    x0, y0, x1, y1 = word_box(v1, 0, "rapide")
+    draw(v1, lp.s.inbox_dir / f"REV-{code} v1.pdf", {0: [("rouge", [(x0, (y0 + y1) / 2), (x1, (y0 + y1) / 2)])]})
+    lp.tick()
+    lp.tick()
+    rid = lp.db.one("SELECT id FROM rounds")["id"]
+    item = lp.round_details(rid)["details"][0]
+    assert item["statut"] == "à vérifier" and item["correction"] is None
+
+    lp.set_correction(rid, 0, "c'est le mot introuvable")  # a correction that cannot be placed: nothing written
+    lp.apply_corrections(rid)
+    assert lp.round_details(rid)["details"][0]["correction"]["status"] == "échec"
+    assert paragraph_texts(Document(str(master)).element.body) == TEXT
+
+    lp.set_correction(rid, 0, "supprimer le mot rapide")
+    lp.apply_corrections(rid)
+    c = lp.round_details(rid)["details"][0]["correction"]
+    assert c["status"] == "appliquée", c
+    d = Document(str(master))
+    assert paragraph_texts(d.element.body)[0] == "Le transport très des ions est essentiel."
+    assert not [x for x in d.comments if x.text.startswith("⚠")]  # the « À vérifier » is gone
+    new = lp.db.one("SELECT * FROM rounds WHERE file_name='Corrections'")
+    assert new["status"] == "APPLIQUE" and new["applied"] == 1
+    assert lp.db.one("SELECT version FROM documents")["version"] == 3 and sent[-1][1].startswith(f"REV-{code} v3")
+    assert [x[0] for x in claude.calls].count("correction") == 2

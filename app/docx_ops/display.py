@@ -3,8 +3,8 @@
 From the master .docx (which keeps the tracked changes and comments for the user), a copy is made where:
 - every tracked change is accepted (w:del / w:moveFrom removed, w:ins / w:moveTo unwrapped, formatting changes dropped);
   paragraph-mark changes are dropped too, so the paragraphs stay exactly the paragraphs of the accepted view (textmodel);
-- this round's insertions (agent author + round date) are shaded pale yellow; a deletion of this round shades the
-  character right after it (or before it at the end of a paragraph), a small yellow mark where text disappeared;
+- this round's insertions (agent author + round date) are shaded pale blue; a deletion of this round shades the
+  character right after it (or before it at the end of a paragraph), a small blue mark where text disappeared;
 - the text under a « ⚠ À vérifier » comment (verify author) is shaded pale orange;
 - all comments are removed (the user does not want to see them on the tablet).
 The text of the display copy is therefore exactly the accepted text of the master: the page map built from its PDF stays valid
@@ -19,7 +19,7 @@ from lxml import etree
 
 from .textmodel import body_paragraphs, model, offset_of, q, runs_in_range, shade
 
-YELLOW = "FFF3B0"
+CHANGED = "CFE4FF"  # pale blue (user choice, 2026-12-13)
 ORANGE = "FFD9B3"
 _MARK = q("bookmarkStart")
 
@@ -82,7 +82,7 @@ def _shade_deletion_marks(body) -> None:
                 continue
             a = off if off < n else n - 1
             for r in runs_in_range(p, a, a + 1):
-                shade(r, YELLOW)
+                shade(r, CHANGED)
 
 
 def _shade_comment(body, cid: str, fill: str) -> None:
@@ -138,7 +138,7 @@ def make_display_copy(master: Path, dst: Path, author: str | None, date: str | N
     fresh = _accept_all(body, author, date)
     for r in fresh:
         if r.getparent() is not None:
-            shade(r, YELLOW)
+            shade(r, CHANGED)
     _shade_deletion_marks(body)
     _strip_comments(body)
     for part in doc.part.package.iter_parts():  # headers / footers: accept, no shading

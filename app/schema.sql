@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS documents (
   status      TEXT NOT NULL DEFAULT 'NOUVEAU',-- NOUVEAU | ENVOYE | A_ENVOYER | TRAITEMENT | ATTENTE_WORD | TERMINE | ERREUR
   message     TEXT NOT NULL DEFAULT '',
   created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL
+  updated_at  TEXT NOT NULL,
+  archived_at TEXT                            -- rangé dans « Archives » du volet (l'état du document ne change pas)
 );
 
 CREATE TABLE IF NOT EXISTS versions (

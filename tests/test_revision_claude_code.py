@@ -1,4 +1,4 @@
-"""Claude Code engine (`claude -p` with the user's plan): command, images, JSON answer, errors, choice of engine."""
+"""Copie des tests de Revision-word-remarkable pour l'outil « reMarkable » (app/revision)."""
 from __future__ import annotations
 
 import json

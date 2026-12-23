@@ -77,18 +77,37 @@ def _free_port(host: str) -> int:
 
 
 def build(settings, claude=None, uploader=None, exporter=None):
-    """Services shared by main() and the tests."""
+    """Services shared by main() and the tests (same assembly as agent-taches/app/revision/service.build).
+
+    The reader of the annotations is chosen in the window (« Lecture ») and kept in data/engine.json: Claude (Claude Code
+    or API key), Local (Ollama vision model), Script + IA (the code reads the strokes, the local model the handwriting),
+    Calque + Claude (same code, Claude reads the notes layer alone). data/lexique.txt (or lexique.json): the author's
+    terms, suggested in the prompt then applied by the code; data/modeles.json: options per Ollama model."""
+    from . import lexicon as lexmod
     from .db import Database
+    from .llm import models_config
     from .llm.claude import ClaudeClient
     from .llm.claude_code import ClaudeCodeClient, find_claude
     from .loop import Loop
     from .worker import Worker
+    root = settings.data_dir
+    lex = lexmod.load(root)
+    if lex["terms"]:
+        from .llm import prompts
+        prompts.LEXICON = ", ".join(lex["terms"][:300])
+    mcfg = models_config.load(root)
     if claude is None:
+        from .llm.ollama_vision import OllamaVisionClient
+        from .llm.switch import EngineSwitch
+        cloud = None
         if settings.engine == "api" and settings.anthropic_api_key:
-            claude = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
+            cloud = ClaudeClient(settings.anthropic_api_key, settings.claude_model, settings.claude_url)
         elif settings.engine == "claude-code" and (exe := find_claude(settings.claude_code_path)):
-            claude = ClaudeCodeClient(exe, settings.claude_code_model)
+            cloud = ClaudeCodeClient(exe, settings.claude_code_model)
+        local = OllamaVisionClient(settings.ollama_url, settings.ollama_model, config=mcfg)
+        claude = EngineSwitch(cloud, local, root / "engine.json")
     loop = Loop(settings, Database(settings.db_path), claude, uploader=uploader, exporter=exporter)
+    loop.lexicon, loop.fuzzy_min = lex, mcfg.fuzzy_min
     return loop, Worker(loop, settings.poll_seconds), claude
 
 

@@ -11,6 +11,7 @@
 <header id="top">
   <div class="brand">Révision Word ↔ reMarkable</div>
   <div class="spacer"></div>
+  <span id="engine" class="row hidden"></span>
   <span id="status" class="badge"></span>
   <button id="btn-quit" class="ghost">Quitter</button>
 </header>
@@ -45,6 +46,11 @@
     <p id="empty" class="hint hidden">Déposez un fichier Word dans le dossier ci-dessus : sa v1 part sur la tablette.</p>
   </section>
 
+  <section id="archives" class="panel hidden">
+    <h2 id="arch-head" class="clickable" title="Déplier / replier"></h2>
+    <div id="arch-list" class="hidden"></div>
+  </section>
+
   <section id="detail" class="panel hidden">
     <div class="row"><h2 id="detail-title"></h2><div class="spacer"></div><button id="detail-close" class="ghost">Fermer</button></div>
     <div id="detail-list"></div>
@@ -62,7 +68,8 @@
       <button data-act="open">Ouvrir le Word</button>
       <button data-act="resend" title="Nouvelle version à partir du Word tel qu'il est maintenant">Renvoyer</button>
       <button data-act="upload" class="hidden">Réessayer l'envoi</button>
-      <button data-act="finish" class="ghost">Terminer</button>
+      <button data-act="archive" class="ghost" title="Ranger dans les archives (le Word reste dans le dossier)">Archiver</button>
+      <button data-act="unarchive" class="hidden" title="Remettre dans les révisions en cours">Désarchiver</button>
     </div>
     <div class="message hint"></div>
     <div class="rounds"></div>
